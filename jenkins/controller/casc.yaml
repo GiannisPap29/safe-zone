@@ -1,0 +1,179 @@
+# mr-jenk — Jenkins Configuration as Code (ADR-012).
+# Applied on every start of the controller. No secret is written here: passwords, tokens and keys are read from
+# the files that docker compose mounts in /run/secrets/ (created by jenkins/setup.sh, git-ignored).
+# User names come from jenkins/.env (not secret).
+
+jenkins:
+  systemMessage: "buy01 · mr-jenk CI/CD. Builds run on the agents; the controller has no executors."
+  # Builds never run on the controller (security + keeps it responsive)
+  numExecutors: 0
+  mode: EXCLUSIVE
+  markupFormatter: plainText
+
+  # --- Who can sign in: Jenkins' own user database, no self sign-up ---
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN1_ID}"
+          name: "${JENKINS_ADMIN1_ID} (admin)"
+          password: "${trim:${readFile:/run/secrets/admin1_password}}"
+        - id: "${JENKINS_ADMIN2_ID}"
+          name: "${JENKINS_ADMIN2_ID} (admin)"
+          password: "${trim:${readFile:/run/secrets/admin2_password}}"
+        - id: "developer"
+          name: "Developer (demo account)"
+          password: "${trim:${readFile:/run/secrets/developer_password}}"
+        - id: "viewer"
+          name: "Viewer (demo account)"
+          password: "${trim:${readFile:/run/secrets/viewer_password}}"
+
+  # --- What each user may do. Anonymous users are not listed, so they get nothing (only the login page) ---
+  authorizationStrategy:
+    globalMatrix:
+      entries:
+        - user:
+            name: "${JENKINS_ADMIN1_ID}"
+            permissions:
+              - "Overall/Administer"
+        - user:
+            name: "${JENKINS_ADMIN2_ID}"
+            permissions:
+              - "Overall/Administer"
+        # developer: see everything, start / cancel builds; can't configure Jenkins, jobs or credentials
+        - user:
+            name: "developer"
+            permissions:
+              - "Overall/Read"
+              - "Job/Read"
+              - "Job/Build"
+              - "Job/Cancel"
+              - "View/Read"
+        # viewer: read-only
+        - user:
+            name: "viewer"
+            permissions:
+              - "Overall/Read"
+              - "Job/Read"
+              - "View/Read"
+
+  # Agent -> controller access control is always on in current Jenkins (no setting needed any more).
+
+  # --- Build agents (distributed builds), started by the controller over SSH ---
+  nodes:
+    - permanent:
+        name: "agent-backend"
+        labelString: "maven docker deploy"
+        mode: EXCLUSIVE
+        numExecutors: 1
+        remoteFS: "/home/jenkins/agent"
+        launcher:
+          ssh:
+            host: "agent-backend"
+            port: 22
+            credentialsId: "agent-ssh-key"
+            javaPath: "/opt/java/openjdk/bin/java"
+            launchTimeoutSeconds: 60
+            maxNumRetries: 10
+            retryWaitTime: 15
+            # Trust the agent's host key on the first connection (private Docker network)
+            sshHostKeyVerificationStrategy:
+              manuallyTrustedKeyVerificationStrategy:
+                requireInitialManualTrust: false
+    - permanent:
+        name: "agent-frontend"
+        labelString: "node"
+        mode: EXCLUSIVE
+        numExecutors: 1
+        remoteFS: "/home/jenkins/agent"
+        launcher:
+          ssh:
+            host: "agent-frontend"
+            port: 22
+            credentialsId: "agent-ssh-key"
+            javaPath: "/opt/java/openjdk/bin/java"
+            launchTimeoutSeconds: 60
+            maxNumRetries: 10
+            retryWaitTime: 15
+            sshHostKeyVerificationStrategy:
+              manuallyTrustedKeyVerificationStrategy:
+                requireInitialManualTrust: false
+
+security:
+  # Job DSL scripts run in the script sandbox
+  globalJobDslSecurityConfiguration:
+    useScriptSecurity: true
+
+unclassified:
+  location:
+    url: "http://localhost:8090/"
+
+# --- Credentials (Manage Jenkins -> Credentials). Values come from /run/secrets, never from this file ---
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # SSH key the controller uses to start the agents (internal only)
+          - basicSSHUserPrivateKey:
+              scope: SYSTEM
+              id: "agent-ssh-key"
+              username: "jenkins"
+              description: "Controller -> agents (SSH)"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${readFile:/run/secrets/agent_ssh_key}"
+          # zone01 Gitea login for the HTTPS checkout (ADR-013). zone01 allows no access tokens and no SSH,
+          # so this is a team member's own login; the repository is private.
+          - usernamePassword:
+              scope: GLOBAL
+              id: "gitea-login"
+              username: "${GITEA_USERNAME}"
+              password: "${trim:${readFile:/run/secrets/gitea_password}}"
+              description: "zone01 Gitea login (HTTPS checkout)"
+          # Discord channel webhook URL (ADR-014)
+          - string:
+              scope: GLOBAL
+              id: "discord-webhook"
+              secret: "${trim:${readFile:/run/secrets/discord_webhook}}"
+              description: "Discord #buy01-ci webhook URL"
+          # The project's .env (JWT secret, MongoDB credentials, Cloudflare R2), used by the deploy stage
+          - file:
+              scope: GLOBAL
+              id: "buy01-env"
+              fileName: ".env"
+              secretBytes: "${readFileBase64:/run/secrets/buy01_env}"
+              description: "buy01 .env for docker compose (deploy)"
+
+# --- The pipeline job (Job DSL). Re-created from this file on every start ---
+# Multibranch: every branch of the zone01 repository gets its own pipeline from its Jenkinsfile (ADR-013).
+# Note: JCasC replaces ${...} in this script, so the Groovy below doesn't use that syntax.
+jobs:
+  - script: |
+      multibranchPipelineJob('buy01') {
+        displayName('buy01')
+        description('buy-01 e-commerce platform: build, tests (and later deploy) for every branch. Source: zone01 Gitea, scanned every 2 minutes.')
+        branchSources {
+          git {
+            id('buy01-zone01-gitea')
+            remote('https://platform.zone01.gr/git/aandriko/mr-jenk.git')
+            credentialsId('gitea-login')
+          }
+        }
+        factory {
+          workflowBranchProjectFactory {
+            scriptPath('Jenkinsfile')
+          }
+        }
+        // Branch scan every 2 minutes: finds new commits and new branches (no webhook from zone01, ADR-013)
+        triggers {
+          periodicFolderTrigger {
+            interval('2m')
+          }
+        }
+        // Forget the jobs of deleted branches, keep the last 5 of them
+        orphanedItemStrategy {
+          discardOldItems {
+            numToKeep(5)
+          }
+        }
+      }

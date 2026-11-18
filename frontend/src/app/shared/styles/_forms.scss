@@ -1,0 +1,151 @@
+// Shared form styles: sign-in, sign-up and the seller product form (docs/DESIGN.md → Forms)
+
+.form-header {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1.75rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+}
+
+form {
+  display: grid;
+  gap: 0.35rem;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+// Show / hide password icon button inside the field
+.visibility-toggle {
+  display: grid;
+  place-items: center;
+  margin-right: 0.35rem;
+  padding: 0.35rem;
+  border: 0;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    background: var(--color-surface-soft);
+  }
+}
+
+// Form-level error (wrong password, email taken, too many attempts): expands and fades in
+.form-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgb(217 45 58 / 25%);
+  border-radius: var(--radius-md);
+  color: #9b1c25;
+  background: var(--color-danger-soft);
+  font-size: 0.95rem;
+  animation: alert-in var(--motion-base) var(--ease-out) both;
+
+  mat-icon {
+    flex: none;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+// Primary pill button with an inline spinner while the request runs
+.submit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 48px;
+  margin-top: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: var(--color-primary);
+  box-shadow: 0 10px 24px rgb(73 79 223 / 24%);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+
+  &:active:not(:disabled) {
+    background: var(--color-primary-dark);
+    transform: scale(0.98);
+  }
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.75;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: var(--color-primary-bright);
+      box-shadow: 0 14px 30px rgb(73 79 223 / 32%);
+      transform: translateY(-1px);
+    }
+  }
+}
+
+// The spinner appears only after 150 ms, so fast requests don't flash it
+.submit-spinner {
+  animation: spinner-in var(--motion-base) var(--ease-standard) 150ms both;
+}
+
+.switch-link {
+  margin: 1.5rem 0 0;
+  color: var(--color-text-muted);
+  text-align: center;
+
+  a {
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    background-size: 0% 2px;
+    transition: background-size var(--motion-base) var(--ease-standard);
+
+    &:hover,
+    &:focus-visible {
+      background-size: 100% 2px;
+    }
+  }
+}
+
+@keyframes alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@keyframes spinner-in {
+  from {
+    opacity: 0;
+  }
+}

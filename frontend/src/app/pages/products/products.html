@@ -1,0 +1,80 @@
+<section class="products-page">
+  <div class="page-heading motion-enter">
+    <div>
+      <span class="eyebrow">Explore the marketplace</span>
+      <h1>Products</h1>
+      <p>Discover products offered by independent sellers.</p>
+    </div>
+
+    @if (!loading() && products().length > 0) {
+      <span class="product-count">
+        {{ products().length }}
+        {{ products().length === 1 ? 'product' : 'products' }}
+      </span>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="product-grid" aria-label="Loading products">
+      @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+        <div class="product-card skeleton-card" aria-hidden="true">
+          <div class="skeleton skeleton-image"></div>
+          <div class="skeleton-content">
+            <div class="skeleton skeleton-title"></div>
+            <div class="skeleton skeleton-text"></div>
+            <div class="skeleton skeleton-price"></div>
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (errorMessage()) {
+    <div class="state-card motion-enter" role="alert">
+      <span class="state-icon" aria-hidden="true">!</span>
+      <h2>Something went wrong</h2>
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="loadProducts()">Try again</button>
+    </div>
+  } @else if (products().length === 0) {
+    <div class="state-card motion-enter">
+      <span class="state-icon empty-icon" aria-hidden="true">◇</span>
+      <h2>No products yet</h2>
+      <p>The marketplace is waiting for its first product.</p>
+    </div>
+  } @else {
+    <div class="product-grid">
+      @for (product of products(); track product.id) {
+        <article class="product-card motion-stagger" [style.--i]="$index">
+          <div class="product-image">
+            @if (product.imageUrls[0]; as imageUrl) {
+              <img class="product-photo" [ngSrc]="imageUrl" [alt]="product.name" fill />
+            } @else {
+              <span class="product-initial" aria-hidden="true">
+                {{ product.name.charAt(0).toUpperCase() }}
+              </span>
+            }
+
+            <span class="stock-badge" [class.out-of-stock]="product.quantity === 0">
+              {{ product.quantity > 0 ? 'In stock' : 'Out of stock' }}
+            </span>
+          </div>
+
+          <div class="product-content">
+            <div class="product-header">
+              <h2>{{ product.name }}</h2>
+              <strong>{{ product.price | currency: 'EUR' }}</strong>
+            </div>
+
+            <p>{{ product.description }}</p>
+
+            <div class="product-footer">
+              <span>
+                {{ product.quantity }}
+                {{ product.quantity === 1 ? 'item' : 'items' }} available
+              </span>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,77 @@
+<section class="dashboard">
+  <header class="dashboard-header motion-enter">
+    <div>
+      <span class="eyebrow">Seller dashboard</span>
+      <h1>My products</h1>
+      <p>Create, edit and delete the products you sell.</p>
+    </div>
+
+    <a class="add-button" routerLink="/seller/products/new">
+      <mat-icon aria-hidden="true">add</mat-icon>
+      Add product
+    </a>
+  </header>
+
+  @if (loading()) {
+    <p class="state-text" aria-live="polite">Loading your products…</p>
+  } @else if (errorMessage()) {
+    <div class="state-card motion-enter" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" class="soft-button" (click)="load()">Try again</button>
+    </div>
+  } @else if (products().length === 0) {
+    <div class="state-card motion-enter">
+      <mat-icon class="state-icon" aria-hidden="true">inventory_2</mat-icon>
+      <h2>No products yet</h2>
+      <p>Add your first product to start selling.</p>
+      <a class="add-button" routerLink="/seller/products/new">Add product</a>
+    </div>
+  } @else {
+    <ul class="product-list">
+      @for (product of products(); track product.id) {
+        <li class="product-row motion-stagger" [style.--i]="$index">
+          @if (product.imageUrls[0]; as imageUrl) {
+            <img class="product-thumb" [src]="imageUrl" alt="" />
+          } @else {
+            <span class="product-initial" aria-hidden="true">{{
+              product.name.charAt(0).toUpperCase()
+            }}</span>
+          }
+
+          <div class="product-info">
+            <h2>{{ product.name }}</h2>
+            @if (product.description) {
+              <p>{{ product.description }}</p>
+            }
+          </div>
+
+          <div class="product-meta">
+            <strong>{{ product.price | currency: 'EUR' }}</strong>
+            <span [class.out-of-stock]="product.quantity === 0"
+              >{{ product.quantity }} in stock</span
+            >
+          </div>
+
+          <div class="product-actions">
+            <a
+              class="icon-button"
+              [routerLink]="['/seller/products', product.id, 'edit']"
+              [attr.aria-label]="'Edit ' + product.name"
+            >
+              <mat-icon>edit</mat-icon>
+            </a>
+            <button
+              type="button"
+              class="icon-button danger"
+              (click)="remove(product)"
+              [disabled]="deletingId() === product.id"
+              [attr.aria-label]="'Delete ' + product.name"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

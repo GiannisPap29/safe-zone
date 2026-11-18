@@ -1,0 +1,214 @@
+// Angular Material (ADR-009): Material 3 theme for its components (form fields, buttons, snackbar, dialogs).
+// The palette is generated from #494fdf (src/_theme-colors.scss) and matches --color-primary below; the app's own layout keeps the custom styles in this file.
+@use '@angular/material' as mat;
+@use './theme-colors' as theme;
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: theme.$primary-palette,
+        tertiary: theme.$tertiary-palette,
+      ),
+      typography: Inter,
+      density: 0,
+    )
+  );
+}
+
+// Design tokens: see docs/DESIGN.md. The --color-* names are kept for the existing pages.
+:root {
+  --color-primary: #494fdf;
+  --color-primary-bright: #5b61f4;
+  --color-primary-dark: #3a40c4;
+  --color-primary-soft: #eeeffd;
+  --color-text: #191c1f;
+  --color-text-muted: #505a63;
+  --color-text-faint: #8d969e;
+  --color-background: #f7f8fc;
+  --color-surface: #ffffff;
+  --color-surface-soft: #f2f3f7;
+  --color-border: #e4e7ec;
+  --color-dark: #0b0c10;
+  --color-dark-elevated: #16181d;
+  --color-on-dark-muted: rgb(255 255 255 / 72%);
+  --color-success: #166534;
+  --color-success-soft: #f0fdf4;
+  --color-danger: #d92d3a;
+  --color-danger-soft: #fef2f2;
+
+  --font-display: 'Inter Tight', Inter, ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-sm: 0 2px 8px rgb(16 24 40 / 8%);
+  --shadow-md: 0 12px 32px rgb(16 24 40 / 12%);
+  --focus-ring: 0 0 0 3px rgb(73 79 223 / 35%);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 28px;
+
+  // Motion (docs/DESIGN.md → Motion)
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --motion-page: 420ms;
+  --motion-stagger: 50ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-in: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: var(--color-background);
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--color-text);
+  background: var(--color-background);
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  line-height: 1.5;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+:focus-visible {
+  outline: 3px solid rgb(73 79 223 / 35%);
+  outline-offset: 3px;
+  transition: outline-offset var(--motion-base) var(--ease-standard);
+}
+
+// ---- Motion helpers (docs/DESIGN.md → Motion) ----
+
+// Page enter: fade in and rise. Add .motion-enter to a block; .motion-enter-delay for the next one.
+// fill-mode "backwards": after the entrance the element's own transform (e.g. hover lift) applies again.
+.motion-enter {
+  animation: rise-in var(--motion-slow) var(--ease-out) backwards;
+}
+
+.motion-enter-delay {
+  animation: rise-in var(--motion-slow) var(--ease-out) 80ms backwards;
+}
+
+// List stagger: set --i (0, 1, 2 …) on each item; capped at 8 so long lists don't wait.
+.motion-stagger {
+  animation: rise-in var(--motion-slow) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * var(--motion-stagger));
+}
+
+// Failed submit: one short horizontal nudge
+.motion-shake {
+  animation: shake var(--motion-slow) var(--ease-standard);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+// Route changes (router withViewTransitions): old page fades out, new page fades in and rises
+::view-transition-old(root) {
+  animation: var(--motion-fast) var(--ease-in) both fade-out;
+}
+
+::view-transition-new(root) {
+  animation: var(--motion-page) var(--ease-out) both page-in;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+// Material snackbar: success / error accents (panelClass)
+.snackbar-success .mdc-snackbar__surface {
+  border-left: 4px solid #4ade80;
+}
+
+.snackbar-error .mdc-snackbar__surface {
+  border-left: 4px solid #f87171;
+}
+
+// Reduced motion: everything instant, no entrances, no ambient loops
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}

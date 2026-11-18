@@ -1,0 +1,40 @@
+<header class="site-header">
+  <nav class="navbar" aria-label="Main navigation">
+    <a class="brand" routerLink="/" aria-label="Market home"> Market </a>
+
+    <div class="nav-links">
+      <a routerLink="/products" routerLinkActive="active"> Products </a>
+
+      @if (auth.role() === 'SELLER') {
+        <a routerLink="/seller/products" routerLinkActive="active"> My products </a>
+
+        <a routerLink="/seller/media" routerLinkActive="active"> My images </a>
+      }
+
+      @if (auth.currentSession(); as session) {
+        <a routerLink="/profile" routerLinkActive="active"> Profile </a>
+
+        <div class="account" aria-label="Signed-in account">
+          <span class="account-badge" aria-hidden="true">{{ initial() }}</span>
+          <span class="account-details">
+            <span class="account-email">{{ session.email }}</span>
+            <span class="account-role">{{ session.role === 'SELLER' ? 'Seller' : 'Client' }}</span>
+          </span>
+        </div>
+
+        <button type="button" class="signout-button" (click)="signOut()">
+          <mat-icon aria-hidden="true">logout</mat-icon>
+          <span>Sign out</span>
+        </button>
+      } @else {
+        <a routerLink="/login" routerLinkActive="active"> Sign in </a>
+
+        <a class="signup-link" routerLink="/register" routerLinkActive="active"> Sign up </a>
+      }
+    </div>
+  </nav>
+</header>
+
+<main class="main-content">
+  <router-outlet />
+</main>

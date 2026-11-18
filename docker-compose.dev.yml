@@ -1,0 +1,32 @@
+# Local development only: publishes ports. The main docker-compose.yml publishes nothing except nginx (443).
+#
+# Services run with `mvn spring-boot:run`, infrastructure in Docker:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d mongo-users mongo-products mongo-media kafka
+#
+# Everything in Docker, API on http://localhost:8080 and Eureka on http://localhost:8761:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+
+services:
+  mongo-users:
+    ports:
+      - "27017:27017"
+
+  mongo-products:
+    ports:
+      - "27018:27017"
+
+  mongo-media:
+    ports:
+      - "27019:27017"
+
+  kafka:
+    ports:
+      - "9092:19092"
+
+  discovery:
+    ports:
+      - "8761:8761"
+
+  gateway:
+    ports:
+      - "8080:8080"

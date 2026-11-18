@@ -1,0 +1,113 @@
+@use '../../../shared/styles/forms';
+
+// Role choice: two large tiles (docs/DESIGN.md → role-toggle)
+.role-picker {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 0.6rem;
+    color: var(--color-text);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+}
+
+.role-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.role-tile {
+  position: relative;
+  display: grid;
+  gap: 0.2rem;
+  padding: 1rem;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-soft);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
+
+  // The radio stays in the page for keyboard and screen readers, but is drawn by the tile
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:has(input:focus-visible) {
+    box-shadow: var(--focus-ring);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &.selected {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+
+    .role-icon {
+      color: var(--color-primary);
+    }
+
+    .role-check {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover:not(.selected) {
+      border-color: #c7cbd4;
+      transform: translateY(-2px);
+    }
+  }
+}
+
+.role-icon {
+  color: var(--color-text-muted);
+  transition: color var(--motion-base) var(--ease-standard);
+}
+
+.role-title {
+  font-weight: 650;
+}
+
+.role-description {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+// The check pops in with a small overshoot
+.role-check {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  color: var(--color-primary);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-slow) var(--ease-spring);
+}
+
+.field-error {
+  margin: 0.5rem 0 0;
+  color: var(--color-danger);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 420px) {
+  .role-options {
+    grid-template-columns: 1fr;
+  }
+}

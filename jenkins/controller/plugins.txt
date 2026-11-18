@@ -1,0 +1,34 @@
+# mr-jenk — Jenkins plugins, pinned (id:version). Dependencies are resolved automatically by jenkins-plugin-cli.
+# Versions = what jenkins-plugin-cli resolved for Jenkins 2.580.2 LTS on 2026-11-13.
+# To update: remove the versions, rebuild, read the new versions from the image, pin them again.
+
+# Configuration as Code + jobs created from code
+configuration-as-code:2147.v8a_8d38668c72
+job-dsl:3732.v9a_c49a_61a_313
+
+# Pipelines (declarative, multibranch) and the stage view
+workflow-aggregator:608.v67378e9d3db_1
+pipeline-stage-view:2.41
+# Graph view of the pipeline: stages skipped after a failure are shown as skipped, not as failed
+pipeline-graph-view:1053.v9df19e6ceed2
+
+# Source: Gitea (zone01) over HTTPS with a zone01 login (plain Git, ADR-013)
+git:5.11.0
+
+# Credentials used inside pipelines
+credentials-binding:728.v902a_273b_8947
+plain-credentials:199.v9f8e1f741799
+
+# Agents started over SSH
+ssh-slaves:3.1097.v868116049892
+
+# Permissions (matrix-based)
+matrix-auth:3.3
+
+# Test reports, readable logs, clean workspaces
+junit:1458.1460.vd53b_087eeb_2c
+timestamper:1.30
+ws-cleanup:0.49
+
+# Notifications (ADR-014)
+discord-notifier:281.v41a_01a_c2e7dc

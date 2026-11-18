@@ -1,0 +1,63 @@
+<section class="images-card" [attr.aria-labelledby]="titleId">
+  <header class="images-header">
+    <div>
+      <h2 [id]="titleId">{{ heading() }}</h2>
+      <p>JPEG, PNG, GIF or WEBP, up to 2 MB each. The first image is the cover in the shop.</p>
+    </div>
+
+    @if (!selected()) {
+      <label class="choose-button">
+        <mat-icon aria-hidden="true">add_photo_alternate</mat-icon>
+        Add image
+        <input type="file" [accept]="accept" (change)="onFileChosen($event)" />
+      </label>
+    }
+  </header>
+
+  @if (selected(); as selection) {
+    <div class="preview motion-enter">
+      <img [src]="selection.previewUrl" alt="Preview of the image to upload" />
+      <div class="preview-info">
+        <strong>{{ selection.file.name }}</strong>
+        <span>{{ (selection.file.size / 1024).toFixed(0) }} KB</span>
+        <div class="preview-actions">
+          <button type="button" class="upload-button" (click)="upload()" [disabled]="uploading()">
+            @if (uploading()) {
+              <mat-spinner diameter="16" />
+            }
+            {{ uploading() ? 'Uploading…' : 'Upload' }}
+          </button>
+          <button type="button" class="soft-button" (click)="cancel()" [disabled]="uploading()">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="state-text" aria-live="polite">Loading images…</p>
+  } @else if (images().length === 0 && !selected()) {
+    <p class="state-text">No images yet. Add one so buyers can see the product.</p>
+  } @else {
+    <ul class="image-grid">
+      @for (image of images(); track image.id; let first = $first) {
+        <li class="image-tile motion-stagger" [style.--i]="$index">
+          <img [src]="image.url" alt="Product image" loading="lazy" />
+          @if (first) {
+            <span class="cover-badge">Cover</span>
+          }
+          <button
+            type="button"
+            class="remove-button"
+            (click)="remove(image)"
+            [disabled]="removingId() === image.id"
+            aria-label="Remove this image"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</section>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  Shared Java formatter profile (Eclipse JDT), used by:
+    - VS Code: Ctrl+Shift+I (Format Document), via "java.format.settings.url" in .vscode/settings.json
+    - the command line (see docs/DEVELOPMENT.md, "Code formatting")
+  Only the settings below differ from Eclipse's built-in defaults.
+-->
+<profiles version="23">
+    <profile kind="CodeFormatterProfile" name="buy-01" version="23">
+        <setting id="org.eclipse.jdt.core.formatter.tabulation.char" value="space"/>
+        <setting id="org.eclipse.jdt.core.formatter.tabulation.size" value="4"/>
+        <setting id="org.eclipse.jdt.core.formatter.indentation.size" value="4"/>
+        <setting id="org.eclipse.jdt.core.formatter.lineSplit" value="120"/>
+        <setting id="org.eclipse.jdt.core.formatter.comment.line_length" value="120"/>
+        <!-- Keep line breaks written by hand (e.g. one call per line in builder chains) -->
+        <setting id="org.eclipse.jdt.core.formatter.join_wrapped_lines" value="false"/>
+        <!-- Leave // comments as written -->
+        <setting id="org.eclipse.jdt.core.formatter.comment.format_line_comments" value="false"/>
+        <setting id="org.eclipse.jdt.core.compiler.source" value="21"/>
+        <setting id="org.eclipse.jdt.core.compiler.compliance" value="21"/>
+        <setting id="org.eclipse.jdt.core.compiler.codegen.targetPlatform" value="21"/>
+    </profile>
+</profiles>

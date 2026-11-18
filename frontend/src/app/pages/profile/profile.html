@@ -1,0 +1,150 @@
+<section class="profile-page" aria-labelledby="profile-title">
+  <header class="page-heading">
+    <h1 id="profile-title">My profile</h1>
+    <p>View and manage your account details.</p>
+  </header>
+
+  @if (loading()) {
+    <p role="status">Loading your profile…</p>
+  } @else if (errorMessage()) {
+    <div class="state-card" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="loadProfile()">Try again</button>
+    </div>
+  } @else if (profile(); as user) {
+    <div class="profile-card">
+      <h2>Account details</h2>
+
+      @if (user.role === 'SELLER') {
+        <section
+          class="avatar-section"
+          aria-labelledby="avatar-title"
+          [attr.aria-busy]="uploadingAvatar()"
+        >
+          <div class="avatar-preview">
+            @if (selectedAvatar(); as selection) {
+              <img [src]="selection.previewUrl" alt="Preview of your selected avatar" />
+            } @else if (user.avatar) {
+              <img [src]="user.avatar" alt="Your current avatar" />
+            } @else {
+              <span aria-label="No avatar uploaded">{{ user.name.charAt(0).toUpperCase() }}</span>
+            }
+          </div>
+
+          <div class="avatar-details">
+            <h3 id="avatar-title">Profile photo</h3>
+            <p id="avatar-help">JPEG, PNG, GIF or WEBP, up to 2 MB.</p>
+            <input
+              #avatarInput
+              type="file"
+              [accept]="acceptedImageTypes"
+              (change)="onAvatarChosen($event)"
+              hidden
+            />
+            <div class="avatar-actions">
+              <button
+                type="button"
+                class="secondary-button"
+                (click)="avatarInput.click()"
+                aria-describedby="avatar-help"
+                [disabled]="uploadingAvatar() || saving()"
+              >
+                Choose image
+              </button>
+              @if (selectedAvatar()) {
+                <button
+                  type="button"
+                  class="save-button"
+                  (click)="uploadAvatar()"
+                  [disabled]="uploadingAvatar() || saving()"
+                >
+                  {{ uploadingAvatar() ? 'Saving photo…' : 'Upload avatar' }}
+                </button>
+                <button
+                  type="button"
+                  class="secondary-button"
+                  (click)="cancelAvatar()"
+                  [disabled]="uploadingAvatar()"
+                >
+                  Cancel
+                </button>
+              }
+            </div>
+            @if (selectedAvatar()) {
+              <p class="preview-notice" role="status">
+                {{
+                  uploadingAvatar()
+                    ? 'Saving your profile photo…'
+                    : 'Preview. Select Upload avatar to save this photo.'
+                }}
+              </p>
+            }
+            @if (avatarError()) {
+              <p class="field-error" role="alert">{{ avatarError() }}</p>
+            }
+            <p class="save-success" role="status">{{ avatarSuccess() }}</p>
+          </div>
+        </section>
+      }
+
+      <dl>
+        <div>
+          <dt>Name</dt>
+          <dd>{{ user.name }}</dd>
+        </div>
+
+        <div>
+          <dt>Email</dt>
+          <dd>{{ user.email }}</dd>
+        </div>
+
+        <div>
+          <dt>Role</dt>
+          <dd>{{ user.role }}</dd>
+        </div>
+      </dl>
+
+      <form
+        class="profile-form"
+        [formGroup]="profileForm"
+        (ngSubmit)="saveProfile()"
+        [attr.aria-busy]="saving()"
+        novalidate
+      >
+        <mat-form-field appearance="outline">
+          <mat-label>Name</mat-label>
+          <input
+            id="profile-name"
+            matInput
+            formControlName="name"
+            autocomplete="name"
+            maxlength="100"
+            [readOnly]="saving()"
+          />
+          <mat-icon matPrefix>person</mat-icon>
+          @if (profileForm.controls.name.hasError('maxlength')) {
+            <mat-error>Name must be 100 characters or fewer.</mat-error>
+          } @else {
+            <mat-error>Enter a name that is not blank.</mat-error>
+          }
+        </mat-form-field>
+
+        @if (saveError()) {
+          <div class="form-alert" role="alert">
+            <mat-icon>error</mat-icon>
+            <span>{{ saveError() }}</span>
+          </div>
+        }
+
+        <p class="save-success" role="status">{{ successMessage() }}</p>
+
+        <button class="submit-button" type="submit" [disabled]="saving() || uploadingAvatar()">
+          @if (saving()) {
+            <mat-spinner class="submit-spinner" diameter="18" />
+          }
+          {{ saving() ? 'Saving…' : 'Save changes' }}
+        </button>
+      </form>
+    </div>
+  }
+</section>

@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(java -version)",
+      "Bash(javac -version)",
+      "Bash(mvn -v)",
+      "Read(//usr/lib/jvm/**)",
+      "Bash(docker --version)",
+      "Bash(npx ng *)",
+      "Bash(mvn -o -f ecommerce-platform/common-security/pom.xml compile)",
+      "Bash(python3 -)",
+      "Bash(git reset *)",
+      "WebSearch",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__search_cloudflare_documentation",
+      "Bash(mkdir -p user-service/src/main/java/com/ecommerce/userservice/security)",
+      "Bash(cp common-security/src/main/java/com/ecommerce/security/JwtService.java user-service/src/main/java/com/ecommerce/userservice/security/JwtService.java)",
+      "Bash(sed -i '1s/^package com.ecommerce.security;$/package com.ecommerce.userservice.security;/' user-service/src/main/java/com/ecommerce/userservice/security/JwtService.java)",
+      "Bash(sed -i 's/^import com.ecommerce.security.JwtService;$/import com.ecommerce.userservice.security.JwtService;/' user-service/src/main/java/com/ecommerce/userservice/service/AuthService.java user-service/src/main/java/com/ecommerce/userservice/config/SecurityConfig.java)",
+      "Bash(python3 /tmp/claude-1000/-home-giannispap29-Documents-buy-01/8120a18d-58b7-4124-b36d-11ff19e6e7e6/scratchpad/docs_sync.py)",
+      "Bash(grep -v '^$')",
+      "Bash(curl -s localhost:8081/actuator/health)",
+      "Bash(mvn -q help:describe -Dplugin=net.revelc.code.formatter:formatter-maven-plugin:2.24.1 -Dgoal=format -Ddetail)",
+      "Bash(mvn help:describe -Dplugin=net.revelc.code.formatter:formatter-maven-plugin:2.24.1 -Dgoal=format -Ddetail)",
+      "Bash(mvn clean *)",
+      "Bash(mvn -q help:evaluate -Dexpression=maven.compiler.release -DforceStdout -pl user-service)",
+      "Bash(unzip -l user-service/target/user-service-1.0.0.jar)",
+      "Bash(git branch *)"
+    ]
+  }
+}

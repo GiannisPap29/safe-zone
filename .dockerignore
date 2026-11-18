@@ -1,0 +1,9 @@
+# Build context of the nginx image (repo root): only frontend/ and nginx/ are needed.
+# The Spring services build from ecommerce-platform/, which has its own .dockerignore.
+*
+!frontend
+!nginx
+frontend/node_modules
+frontend/dist
+frontend/.angular
+**/.env

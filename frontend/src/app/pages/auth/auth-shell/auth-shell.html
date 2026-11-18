@@ -1,0 +1,26 @@
+<div class="auth-layout">
+  <aside class="auth-panel motion-enter" aria-hidden="true">
+    <div class="panel-glow"></div>
+
+    <div class="panel-content">
+      <span class="panel-eyebrow">{{ eyebrow() }}</span>
+      <h1>{{ headline() }}</h1>
+      <p>{{ text() }}</p>
+
+      @if (benefits().length > 0) {
+        <ul class="panel-benefits">
+          @for (benefit of benefits(); track benefit; let i = $index) {
+            <li class="motion-stagger" [style.--i]="i + 2">
+              <span class="benefit-check">✓</span>
+              {{ benefit }}
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </aside>
+
+  <section class="auth-card motion-enter-delay">
+    <ng-content />
+  </section>
+</div>

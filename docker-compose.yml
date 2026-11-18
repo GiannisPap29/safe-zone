@@ -1,0 +1,243 @@
+# Image tags (mr-jenk, ADR-015): the six images built from this repo are tagged with IMAGE_TAG.
+#   docker compose up -d --build         -> tag "latest" (manual runs, unchanged)
+#   Jenkins: IMAGE_TAG=<build number>, after a passing smoke test also ":stable" (rollback target)
+services:
+  mongo-users:
+    image: mongo:8.2
+    container_name: ecommerce-mongo-users
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+    volumes:
+      - mongo_users_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username $$MONGO_INITDB_ROOT_USERNAME --password $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval \"db.adminCommand('ping').ok\" | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mongo-products:
+    image: mongo:8.2
+    container_name: ecommerce-mongo-products
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+    volumes:
+      - mongo_products_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username $$MONGO_INITDB_ROOT_USERNAME --password $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval \"db.adminCommand('ping').ok\" | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mongo-media:
+    image: mongo:8.2
+    container_name: ecommerce-mongo-media
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+    volumes:
+      - mongo_media_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username $$MONGO_INITDB_ROOT_USERNAME --password $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval \"db.adminCommand('ping').ok\" | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  kafka:
+    image: apache/kafka:4.0.0
+    container_name: ecommerce-kafka
+    restart: unless-stopped
+    environment:
+      # Single node in KRaft mode: broker and controller in one process (ADR-006).
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # DOCKER: services in the compose network use kafka:9092.
+      # HOST: local runs use localhost:9092 (published by docker-compose.dev.yml).
+      KAFKA_LISTENERS: DOCKER://:9092,HOST://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: DOCKER://kafka:9092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: DOCKER:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  # ---- Spring services (build context: ecommerce-platform/, one Dockerfile per module) ----
+  discovery:
+    build:
+      context: ./ecommerce-platform
+      dockerfile: discovery/Dockerfile
+    image: buy01-discovery:${IMAGE_TAG:-latest}
+    container_name: ecommerce-discovery
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  gateway:
+    build:
+      context: ./ecommerce-platform
+      dockerfile: gateway/Dockerfile
+    image: buy01-gateway:${IMAGE_TAG:-latest}
+    container_name: ecommerce-gateway
+    restart: unless-stopped
+    environment:
+      EUREKA_URL: http://discovery:8761/eureka/
+      # Register with the container's IP: the default hostname (container id) isn't resolvable by other containers
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      # Browsers send an Origin header: the app served by nginx (https://localhost) and ng serve (:4200)
+      CORS_ALLOWED_ORIGINS: https://localhost,http://localhost:4200
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      discovery:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      media-service:
+        condition: service_healthy
+
+  user-service:
+    build:
+      context: ./ecommerce-platform
+      dockerfile: user-service/Dockerfile
+    image: buy01-user-service:${IMAGE_TAG:-latest}
+    container_name: ecommerce-user-service
+    restart: unless-stopped
+    environment:
+      EUREKA_URL: http://discovery:8761/eureka/
+      # Register with the container's IP: the default hostname (container id) isn't resolvable by other containers
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      USERS_MONGODB_URI: mongodb://${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}:${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}@mongo-users:27017/users_db?authSource=admin
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      discovery:
+        condition: service_healthy
+      mongo-users:
+        condition: service_healthy
+
+  product-service:
+    build:
+      context: ./ecommerce-platform
+      dockerfile: product-service/Dockerfile
+    image: buy01-product-service:${IMAGE_TAG:-latest}
+    container_name: ecommerce-product-service
+    restart: unless-stopped
+    environment:
+      EUREKA_URL: http://discovery:8761/eureka/
+      # Register with the container's IP: the default hostname (container id) isn't resolvable by other containers
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      PRODUCTS_MONGODB_URI: mongodb://${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}:${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}@mongo-products:27017/products_db?authSource=admin
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      discovery:
+        condition: service_healthy
+      mongo-products:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  media-service:
+    build:
+      context: ./ecommerce-platform
+      dockerfile: media-service/Dockerfile
+    image: buy01-media-service:${IMAGE_TAG:-latest}
+    container_name: ecommerce-media-service
+    restart: unless-stopped
+    environment:
+      EUREKA_URL: http://discovery:8761/eureka/
+      # Register with the container's IP: the default hostname (container id) isn't resolvable by other containers
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      MEDIA_MONGODB_URI: mongodb://${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}:${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}@mongo-media:27017/media_db?authSource=admin
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      R2_ENDPOINT: ${R2_ENDPOINT:?set R2_ENDPOINT in .env}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?set R2_ACCESS_KEY_ID in .env}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?set R2_SECRET_ACCESS_KEY in .env}
+      R2_BUCKET: ${R2_BUCKET:?set R2_BUCKET in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      discovery:
+        condition: service_healthy
+      mongo-media:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+
+  # ---- HTTPS entry point (ADR-008): the only published port ----
+  nginx:
+    # Builds the Angular app and serves it; context is the repo root (needs frontend/ and nginx/)
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    image: buy01-nginx:${IMAGE_TAG:-latest}
+    container_name: ecommerce-nginx
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    volumes:
+      - nginx_certs:/etc/nginx/certs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+volumes:
+  mongo_users_data:
+  mongo_products_data:
+  mongo_media_data:
+  kafka_data:
+  nginx_certs:

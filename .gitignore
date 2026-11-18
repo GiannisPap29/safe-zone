@@ -1,0 +1,76 @@
+# ---------------------------------------------------------------
+# buy-01 monorepo .gitignore
+# ---------------------------------------------------------------
+
+# ---- Java / Maven ---------------------------------------------
+target/
+*.class
+*.jar
+*.war
+*.log
+hs_err_pid*
+replay_pid*
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ---- Spring Boot ----------------------------------------------
+HELP.md
+spring-boot-devtools.properties
+
+# ---- Angular / Node -------------------------------------------
+node_modules/
+dist/
+.angular/
+.nx/
+coverage/
+test-results/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+.pnpm-store/
+
+# ---- IDEs -----------------------------------------------------
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.settings/
+.project
+.classpath
+.factorypath
+.sts4-cache/
+.apt_generated/
+nbproject/
+nbbuild/
+nbdist/
+.nb-gradle/
+.claude/settings.local.json
+
+# ---- Secrets & local env --------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+!**/src/test/resources/**/*.p12
+certs/
+# mr-jenk: Jenkins passwords, tokens and the agents' SSH key (jenkins/setup.sh)
+jenkins/secrets/
+
+# ---- Local runtime data ---------------------------------------
+uploads/
+data/
+*.tmp
+
+# ---- OS -------------------------------------------------------
+.DS_Store
+Thumbs.db

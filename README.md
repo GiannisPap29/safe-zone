@@ -1,0 +1,375 @@
+# buy-01 — E-Commerce Marketplace
+
+A marketplace built as **Spring Boot microservices** with an **Angular** front end.
+Users register as **CLIENT** (browse products) or **SELLER** (manage their own products and product images).
+
+> **Status:** the backend is complete and runs with one `docker compose up`: discovery, gateway, User, Product and
+> Media services, three MongoDB databases, Kafka and nginx (HTTPS). It has unit and integration tests and a
+> Postman collection. The Angular app (served by nginx in Docker) has the home page, the product listing with
+> images, sign-in / sign-up, a persistent session and the seller dashboard (create, edit, delete products); product images
+> (preview, upload, remove) and a "My images" page; profile editing and seller avatar upload with backend ownership
+> validation. Every page was checked in the browser and at phone width. See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+> **mr-jenk (started 2026-11-13):** this repository continues buy-01 with a **Jenkins CI/CD pipeline**: fetch the
+> code on every push, build, run the backend and frontend tests, deploy with Docker Compose on a local server, roll
+> back when the deployment fails and notify the team. Status: **working** (2026-11-14). See
+> [mr-jenk — Jenkins CI/CD](#mr-jenk--jenkins-cicd) and [docs/MR-JENK.md](docs/MR-JENK.md).
+
+---
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | **Baseline:** brief requirements + audit questions, with status |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Current state and the agreed target architecture |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decisions (ADRs): what was chosen and why |
+| [docs/API.md](docs/API.md) | Implemented endpoints and the endpoints the brief requires |
+| [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | Database design (User, Product, Media) |
+| [docs/DESIGN.md](docs/DESIGN.md) | Frontend design system: colours, type, components, motion |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Toolchain versions, ports, build/run, tests, git hygiene |
+| [postman/README.md](postman/README.md) | Postman collection and environments: import and run |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Requirement checklist and known issues |
+| [docs/MR-JENK.md](docs/MR-JENK.md) | **mr-jenk:** Jenkins CI/CD plan — pipeline, tests, deployment, rollback, notifications, security |
+| [TODO.md](TODO.md) | Remaining work: frontend, end-to-end tests, audit dry run; mr-jenk checklist (§ 8) |
+
+---
+
+## Tech stack
+
+| Layer | Technology | Status |
+|---|---|---|
+| Language / runtime | Java 21 (LTS) | ✅ |
+| Backend framework | Spring Boot 3.5.16, Spring Cloud 2025.0.3 | ✅ |
+| Service discovery | Netflix Eureka | ✅ |
+| API gateway | Spring Cloud Gateway (WebFlux) | ✅ JWT check, CORS, routes to the 3 services |
+| Security | Spring Security, JWT (created with jjwt 0.12.6, validated with Spring OAuth2 resource server), BCrypt | ✅ |
+| Database | MongoDB 8.2, one container per service | ✅ |
+| Image storage | Cloudflare R2 (S3 API, AWS SDK v2) | ✅ |
+| Messaging | Apache Kafka 4.0 (KRaft, single broker) | ✅ `PRODUCT_CREATED`, `PRODUCT_DELETED`, `IMAGE_UPLOADED`, `IMAGE_DELETED` |
+| Front end | Angular 22 (standalone components, signals) + Angular Material 22 | 🟡 home, product listing, sign-in, sign-up |
+| HTTPS / web server | nginx, self-signed certificate, rate limiting | ✅ |
+| Containers | Docker Compose | ✅ all 10, frontend included (served by nginx) |
+| Tests | JUnit 5, Mockito, Testcontainers; Postman / Newman | ✅ backend |
+| CI/CD (mr-jenk) | Jenkins 2.580.2 LTS in Docker (local server), Git from Gitea, Docker Compose deployment, Discord notifications | ✅ working ([docs/MR-JENK.md](docs/MR-JENK.md)) |
+
+Why each was chosen: [docs/DECISIONS.md](docs/DECISIONS.md).
+
+---
+
+## Services & ports
+
+Every part of the system, today and planned. **Local port** = where it listens when you run it on your machine
+(`./mvnw spring-boot:run`, `ng serve`). In Docker Compose only nginx publishes a port (**443**, HTTPS); everything
+else is reachable only inside the Docker network, by container name
+([ADR-003](docs/DECISIONS.md#adr-003--authentication--token-propagation),
+[ADR-008](docs/DECISIONS.md#adr-008--https)).
+
+| Service | What it does | Local port | Docker (container : port) | Status |
+|---|---|---|---|---|
+| discovery | Eureka service registry | 8761 | `discovery:8761` | ✅ |
+| gateway | Single entry point for `/api/**`: JWT check, routing, CORS | 8080 | `gateway:8080` | ✅ |
+| user-service | Register, login (issues JWT), `GET/PUT /api/me` | 8081 | `user-service:8081` | ✅ |
+| product-service | Product CRUD with `imageUrls`, publishes `PRODUCT_CREATED` / `PRODUCT_DELETED` | 8082 | `product-service:8082` | ✅ |
+| media-service | Image upload/serve/delete (files in Cloudflare R2), publishes `IMAGE_UPLOADED` / `IMAGE_DELETED`, consumes `PRODUCT_DELETED` | 8083 | `media-service:8083` | ✅ |
+| mongo-users | Database of user-service (`users_db`) | 27017 * | `mongo-users:27017` | ✅ in root `docker-compose.yml` |
+| mongo-products | Database of product-service (`products_db`) | 27018 * | `mongo-products:27017` | ✅ in root `docker-compose.yml` |
+| mongo-media | Database of media-service (`media_db`) | 27019 * | `mongo-media:27017` | ✅ in root `docker-compose.yml` |
+| kafka | Message broker (KRaft, single node) | 9092 * | `kafka:9092` | ✅ in root `docker-compose.yml` |
+| nginx | HTTPS entry point (self-signed certificate): forwards `/api/**` to the gateway, serves the static site | – | `nginx:443` → **published 443** | ✅ |
+| frontend | Angular app; in Docker its build is served by nginx | 4200 (`ng serve`) | (inside `nginx`) → **https://localhost** | ✅ |
+
+\* Each service has its own MongoDB container ([ADR-004](docs/DECISIONS.md#adr-004--database-per-service)),
+started from the root `docker-compose.yml`; inside Docker all three listen on 27017 under their own container name.
+The main `docker-compose.yml` publishes no ports. For local runs, `docker-compose.dev.yml` publishes MongoDB on
+27017 / 27018 / 27019, Kafka on 9092, Eureka on 8761 and the gateway on 8080.
+
+---
+
+## Repository layout
+
+**Today:**
+
+```
+buy-01/
+├── README.md                 ← you are here
+├── docker-compose.yml        ← all containers (5 services, 3 MongoDB, Kafka, nginx); publishes only 443
+├── docker-compose.dev.yml    ← local development: publishes MongoDB, Kafka, Eureka and gateway ports
+├── .env.example              ← template for .env (secrets, git-ignored)
+├── nginx/                    ← HTTPS entry point: Dockerfile (builds the Angular app), nginx.conf, certificate script
+├── .dockerignore             ← build context of the nginx image (only frontend/ and nginx/)
+├── postman/                  ← Postman collection + local/docker environments, sample upload files
+├── Jenkinsfile               ← mr-jenk: the CI/CD pipeline (build, tests, deploy, rollback, Discord)
+├── jenkins/                  ← mr-jenk: Jenkins controller + 2 agents (Docker, configured as code), setup.sh
+├── docs/                     ← project documentation
+├── frontend/                 ← Angular app (Node.js ≥ 22.22.3 or ≥ 24.15)
+└── ecommerce-platform/       ← Maven multi-module backend
+    ├── pom.xml               ← parent + aggregator pom
+    ├── mvnw, mvnw.cmd        ← Maven Wrapper (Maven 3.9.11)
+    ├── .dockerignore         ← each module has a Dockerfile (build context: ecommerce-platform/)
+    ├── discovery/            ← Eureka server            :8761
+    ├── gateway/              ← API gateway              :8080
+    ├── user-service/         ← auth, profile            :8081
+    ├── product-service/      ← products                 :8082
+    └── media-service/        ← images                   :8083
+```
+
+**Agreed target** ([ADR-001](docs/DECISIONS.md#adr-001--monorepo-layout), partly applied):
+
+```
+buy-01/
+├── docs/
+├── ecommerce-platform/       ← backend
+├── frontend/                 ← Angular app
+└── docker-compose.yml        ← runs everything
+```
+
+---
+
+## Run with Docker (step by step)
+
+This is the way to run the whole project, e.g. for the audit. You only need **git** and **Docker** with Compose v2
+(`docker compose version`). Java and Maven are not needed: the images build the code.
+
+**1. Clone and create `.env`**
+
+```bash
+git clone <repository-url> buy-01
+cd buy-01
+cp .env.example .env
+```
+
+**2. Fill in `.env`** (it is git-ignored; never commit it)
+
+| Variable | Value |
+|---|---|
+| `JWT_SECRET` | A random string of at least 32 bytes: `openssl rand -base64 32` |
+| `MONGO_ROOT_USERNAME`, `MONGO_ROOT_PASSWORD` | Any values (letters, digits, `-`, `_`). The databases are created with them on the first start |
+| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2, see step 3 |
+
+The `*_MONGODB_URI` lines are only for running the services without Docker; Docker ignores them.
+If a required value is missing, `docker compose` stops and names it.
+
+**3. Cloudflare R2 values** (image storage, [ADR-005](docs/DECISIONS.md#adr-005--image-storage))
+
+Product images are stored in a Cloudflare R2 bucket, outside Docker. Either ask the team for the four values
+(shared privately, never in a chat that is saved), or use your own free Cloudflare account:
+
+1. Cloudflare dashboard → **R2 Object Storage** → **Create bucket** (any name, e.g. `buy-01`) → `R2_BUCKET`.
+2. R2 overview page → copy the **Account ID** → `R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com`
+   (without the bucket name).
+3. R2 → **Manage API tokens** → **Create Account API token**: permission **Object Read & Write**, limited to that
+   bucket. The page shows the **Access Key ID** and **Secret Access Key** once → `R2_ACCESS_KEY_ID`,
+   `R2_SECRET_ACCESS_KEY`. (The "Token value" shown there is not needed.)
+
+`docker compose` refuses to start without these four values. With wrong values everything starts, but image
+uploads return 503 ("Image storage unavailable").
+
+**4. Start**
+
+```bash
+docker compose up -d --build --wait
+```
+
+- The first build takes a few minutes (Maven downloads the dependencies); later starts take about 1 minute.
+- `--wait` returns when all 10 containers are healthy. Allow up to ~30 s more until the gateway sees every service in
+  Eureka (the API answers 503 until then).
+- `docker compose ps` shows each container and its health.
+
+**5. Use it** — everything goes through **<https://localhost>** (only port 443 is published):
+
+- The web app: **<https://localhost>** (sign up, sign in, products). nginx serves the Angular build made inside the
+  image, so no Node.js is needed on your machine.
+
+- API: `https://localhost/api/...`, e.g. `curl -k https://localhost/api/products`. All endpoints: [docs/API.md](docs/API.md).
+- **Postman:** import the collection and the `docker` environment from [postman/](postman/README.md) and run it.
+- The certificate is self-signed, generated on the first start: the browser shows a warning (accept it once);
+  with curl use `-k`; in Postman turn off *SSL certificate verification*.
+- There is no HTTP listener: `http://localhost` is not served by this project.
+- nginx limits each IP to 10 login/register requests and 30 uploads per minute (bursts of 20 allowed); over the
+  limit it answers 429.
+
+**6. Stop**
+
+```bash
+docker compose down        # keeps the data (volumes)
+docker compose down -v     # also deletes the databases and the certificate
+```
+
+---
+
+## Run locally (development)
+
+Requires JDK 21 and Docker (Maven comes with the wrapper, `./mvnw`). See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+The infrastructure runs in Docker with its ports published; the services run on your machine, so they restart fast.
+
+```bash
+# 0. Once: cp .env.example .env and fill it in (the *_MONGODB_URI lines must use the MONGO_ROOT_* credentials)
+
+# 1. Infrastructure: the three MongoDB containers and Kafka, with their ports published
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d mongo-users mongo-products mongo-media kafka
+
+# 2. Services (each in its own terminal)
+cd ecommerce-platform
+./mvnw -f discovery/pom.xml spring-boot:run
+./mvnw -f user-service/pom.xml spring-boot:run
+./mvnw -f product-service/pom.xml spring-boot:run   # publishes to Kafka on :9092; deletes still work without it
+./mvnw -f media-service/pom.xml spring-boot:run     # needs the R2_* values in .env
+./mvnw -f gateway/pom.xml spring-boot:run
+```
+
+API on <http://localhost:8080/api/...> (Postman: the `local` environment). Eureka dashboard: <http://localhost:8761>.
+
+**Frontend** (needs Node.js **≥ 22.22.3** or **≥ 24.15**; older versions are refused by the Angular CLI):
+
+```bash
+cd frontend
+npm ci
+npm start          # ng serve on http://localhost:4200; /api is proxied to the gateway on :8080
+```
+
+The backend must be running (locally or in Docker with the dev file), because `proxy.conf.json` forwards `/api`
+to `http://localhost:8080`.
+
+To run everything in Docker but still reach the gateway on 8080 and Eureka on 8761, add the dev file:
+`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait`.
+
+---
+
+## Tests
+
+| What | Command | Needs |
+|---|---|---|
+| Unit tests (74) | `cd ecommerce-platform && ./mvnw test -Dtest='!*IntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false` | JDK 21 |
+| Unit + integration tests (114) | `cd ecommerce-platform && ./mvnw test` | JDK 21, Docker running |
+| Frontend unit tests (Vitest) | `cd frontend && npm test -- --watch=false` | Node.js ≥ 22.22.3 |
+| API flows (Postman, 43 requests) | Postman Runner, or `npx newman@6.2.1 run postman/buy-01.postman_collection.json -e postman/docker.postman_environment.json --working-dir postman --insecure` | the stack running |
+
+- Integration tests start their own MongoDB, Kafka and S3Mock containers (Testcontainers); they never use the real
+  R2 bucket or your `.env`.
+- Details: [docs/DEVELOPMENT.md → Tests](docs/DEVELOPMENT.md#tests) and [postman/README.md](postman/README.md).
+
+---
+
+## mr-jenk — Jenkins CI/CD
+
+**Status: working** (2026-11-14). A push to the zone01 repository builds, tests and — on `main` — deploys the app to
+https://localhost, with automatic rollback and a Discord message for every build. Plan and reasoning:
+[docs/MR-JENK.md](docs/MR-JENK.md); decisions ADR-012 … ADR-017 in [docs/DECISIONS.md](docs/DECISIONS.md); audit
+answers and demo script: [docs/AUDIT-ANSWERS.md → mr-jenk](docs/AUDIT-ANSWERS.md#mr-jenk--jenkins-cicd-audit).
+Only the mandatory part of the brief is done (no bonus).
+
+**Pipeline** ([`Jenkinsfile`](Jenkinsfile), multibranch job `buy01`):
+
+```
+every branch:  Backend (unit tests + jars) ∥ Frontend (Vitest + build)  →  Integration tests (Testcontainers)
+main only:     Docker images :<build>  →  Deploy (compose up --wait)  →  Smoke test (Newman)  →  Promote :stable
+on failure:    deploy or smoke test failed  →  redeploy the last :stable build (rollback)
+always:        one Discord message: result, failed stage, commit, tests, deployment, link
+```
+
+| Topic | How |
+|---|---|
+| Jenkins | Official `jenkins/jenkins` 2.580.2 LTS in Docker, configured as code (JCasC), pinned plugins; UI on <http://localhost:8090> (this machine only); controller runs no builds |
+| Agents | 2 SSH agents: `agent-backend` (JDK 21, Docker CLI → the host's Docker), `agent-frontend` (Node 24.15.0); Backend and Frontend run in parallel |
+| Source and trigger | This private repository on **Gitea** (zone01), cloned over HTTPS with a zone01 login (zone01 has no tokens or SSH); scanned every 2 minutes, so a push starts a build within ~2 minutes ([ADR-013](docs/DECISIONS.md#adr-013--mr-jenk-build-trigger)) |
+| Tests | JUnit 5 / Testcontainers (backend), Vitest (frontend, kept instead of Karma/Jasmine — [ADR-017](docs/DECISIONS.md#adr-017--mr-jenk-frontend-test-runner-in-ci)), Newman (after deployment); JUnit reports on each build's *Test Result* page, last 30 builds kept |
+| Deployment | Local server: Docker Compose project `buy01-production` at <https://localhost>; images tagged with the build number, promoted to `:stable` after a passing smoke test ([ADR-015](docs/DECISIONS.md#adr-015--mr-jenk-deployment-and-rollback)) |
+| Security | No anonymous access, no sign-up; roles admin / `developer` / `viewer`; secrets only in the Jenkins credentials store, filled from git-ignored files ([jenkins/README.md](jenkins/README.md)) |
+| Notifications | **Discord** channel webhook (free; the brief says "email or Slack": Discord is the same kind of team-chat message — [ADR-014](docs/DECISIONS.md#adr-014--mr-jenk-notifications)) |
+
+### mr-jenk — Set up from a fresh clone (step by step)
+
+Everything secret lives in **git-ignored files** that you create after cloning; nothing secret is in the repository.
+
+**You need:** Linux with Docker + Compose v2 (`docker compose version`), `git`, `openssl`, `ssh-keygen`; a zone01
+account that can read this repository; a Cloudflare R2 bucket (or the team's R2 values); a Discord channel webhook.
+Ports **443** (app) and **8090** (Jenkins, local only) must be free. Java, Maven and Node are **not** needed: they
+run inside the containers.
+
+**1. Clone**
+
+```bash
+git clone https://platform.zone01.gr/git/aandriko/mr-jenk.git
+cd mr-jenk
+```
+
+**2. The application's secrets: `.env` at the repo root**
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Value | How to get it |
+|---|---|---|
+| `JWT_SECRET` | random, ≥ 32 bytes | `openssl rand -base64 32` |
+| `MONGO_ROOT_USERNAME` | any name (letters, digits, `-`, `_`) | your choice, e.g. `buy01admin` |
+| `MONGO_ROOT_PASSWORD` | any password (letters, digits, `-`, `_`) | `openssl rand -hex 16` |
+| `R2_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` | Cloudflare → R2 overview → Account ID ([details](#run-with-docker-step-by-step), step 3) |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token keys | R2 → Manage API tokens → *Object Read & Write* for the bucket |
+| `R2_BUCKET` | bucket name | e.g. `buy-01` |
+
+The `*_MONGODB_URI` lines are only for running the services without Docker; Jenkins and Docker Compose ignore them.
+Jenkins gives this whole file to the deployment as the `buy01-env` credential.
+
+**3. Jenkins' files: run the setup script**
+
+```bash
+./jenkins/setup.sh
+```
+
+It creates (and never overwrites) `jenkins/.env` and the folder `jenkins/secrets/`, both git-ignored:
+
+| File | Created by `setup.sh` | What you do |
+|---|---|---|
+| `jenkins/.env` → `DOCKER_GID` | ✅ filled in (your `docker` group id) | nothing |
+| `jenkins/.env` → `JENKINS_AGENT_SSH_PUBKEY` | ✅ filled in | nothing |
+| `jenkins/.env` → `JENKINS_ADMIN1_ID`, `JENKINS_ADMIN2_ID` | placeholders `admin1`, `admin2` | **set** the two admin user names (one per team member) |
+| `jenkins/.env` → `GITEA_USERNAME` | placeholder `change-me` | **set** your zone01 user name |
+| `jenkins/secrets/admin1_password`, `admin2_password`, `developer_password`, `viewer_password` | ✅ random passwords | optional: replace with your own (≥ 12 characters) |
+| `jenkins/secrets/agent_ssh_key` (+ `.pub`) | ✅ new SSH key pair (controller → agents) | nothing — **you don't need any SSH key of your own** |
+| `jenkins/secrets/gitea_password` | placeholder | **write** the zone01 password of `GITEA_USERNAME` |
+| `jenkins/secrets/discord_webhook` | placeholder | **write** the Discord webhook URL |
+
+**4. Write the two secrets** (nothing is shown or kept in the shell history):
+
+```bash
+read -rsp 'zone01 password: ' p && printf '%s' "$p" > jenkins/secrets/gitea_password && unset p; echo
+read -rsp 'Discord webhook URL: ' w && printf '%s' "$w" > jenkins/secrets/discord_webhook && unset w; echo
+```
+
+Discord webhook: channel ⚙️ *Edit Channel* → *Integrations* → *Webhooks* → *New Webhook* → *Copy Webhook URL*.
+zone01 offers no access tokens and no SSH, which is why Jenkins uses this login over HTTPS
+([ADR-013](docs/DECISIONS.md#adr-013--mr-jenk-build-trigger)).
+
+**5. Check the values before starting** (optional, prints no secret):
+
+```bash
+# zone01 login: prints one line ending in refs/heads/main
+set +H; git -c credential.helper= -c "credential.helper=!f() { echo username=$(grep ^GITEA_USERNAME= jenkins/.env | cut -d= -f2); echo password=\$(cat jenkins/secrets/gitea_password); }; f" \
+  ls-remote https://platform.zone01.gr/git/aandriko/mr-jenk.git refs/heads/main
+# Discord: prints 204 and posts a test message
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"content":"buy01 Jenkins: test"}' "$(cat jenkins/secrets/discord_webhook)"
+```
+
+**6. Start Jenkins** (the first image build takes a few minutes):
+
+```bash
+docker compose -f jenkins/docker-compose.yml up -d --build --wait
+```
+
+**7. Use it.** Open <http://localhost:8090> and sign in with an admin user name and its password from
+`jenkins/secrets/admin1_password` (or `admin2_password`). There is no setup wizard and no sign-up page. Job `buy01`
+scans the repository and builds `main`: tests, then deployment to <https://localhost> and a Discord message. The
+first build also downloads the Maven and npm dependencies. Stop a manual `docker compose up` of the app first —
+both use port 443.
+
+**Changing a value later:** edit the file, then `docker compose -f jenkins/docker-compose.yml up -d --force-recreate jenkins`
+(the secrets are read when the controller starts). If your user id is not 1000, run `chmod 644 .env` so the Jenkins
+container (uid 1000) can read the application's `.env`.
+
+**Where to look:** a build's **Stages** view (skipped stages shown as skipped), *Test Result*, the build description
+("deployed #N (now :stable)" / "deploy #N failed, rolled back to #M") and the Discord channel.
+
+Stop: `docker compose -f jenkins/docker-compose.yml down` (keeps the build history and the agents' SSH host keys);
+the deployed app keeps running until `docker compose -p buy01-production down`.

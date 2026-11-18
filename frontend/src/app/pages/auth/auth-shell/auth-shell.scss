@@ -1,0 +1,144 @@
+:host {
+  display: block;
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 1.5rem;
+  width: min(100%, 1040px);
+  margin-inline: auto;
+  align-items: stretch;
+}
+
+// ---- Dark panel (auth-panel) ----
+.auth-panel {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  min-height: 560px;
+  padding: 3rem;
+  border-radius: var(--radius-xl);
+  color: #ffffff;
+  background: var(--color-dark);
+}
+
+// Slow ambient drift of a violet glow behind the text
+.panel-glow {
+  position: absolute;
+  inset: -30%;
+  background:
+    radial-gradient(circle at 30% 30%, rgb(73 79 223 / 55%), transparent 42%),
+    radial-gradient(circle at 75% 70%, rgb(139 92 246 / 35%), transparent 40%);
+  filter: blur(20px);
+  animation: glow-drift 12s ease-in-out infinite alternate;
+}
+
+.panel-content {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+}
+
+.panel-eyebrow {
+  justify-self: start;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  color: var(--color-on-dark-muted);
+  background: rgb(255 255 255 / 6%);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.panel-content > p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--color-on-dark-muted);
+  font-size: 1.05rem;
+}
+
+.panel-benefits {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: rgb(255 255 255 / 88%);
+    font-weight: 500;
+  }
+}
+
+.benefit-check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #ffffff;
+  background: var(--color-primary);
+  font-size: 0.75rem;
+}
+
+// ---- Form card (auth-card) ----
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+@keyframes glow-drift {
+  from {
+    transform: translate3d(-4%, -2%, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(6%, 4%, 0) rotate(8deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .auth-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-panel {
+    min-height: auto;
+    padding: 2rem;
+  }
+
+  // On narrow screens the form comes first
+  .auth-card {
+    order: -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .auth-panel {
+    display: none;
+  }
+
+  .auth-card {
+    padding: 1.75rem 1.25rem;
+  }
+}

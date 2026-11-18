@@ -1,0 +1,38 @@
+<section class="dashboard">
+  <header class="dashboard-header motion-enter">
+    <div>
+      <span class="eyebrow">Seller dashboard</span>
+      <h1>My images</h1>
+      <p>
+        Upload and remove the images of your products. The first image is the cover in the shop.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <p class="state-text" aria-live="polite">Loading your products…</p>
+  } @else if (errorMessage()) {
+    <div class="state-card motion-enter" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" class="soft-button" (click)="load()">Try again</button>
+    </div>
+  } @else if (products().length === 0) {
+    <div class="state-card motion-enter">
+      <mat-icon class="state-icon" aria-hidden="true">photo_library</mat-icon>
+      <h2>No products yet</h2>
+      <p>Images belong to a product. Add a product first.</p>
+      <a class="add-button" routerLink="/seller/products/new">Add product</a>
+    </div>
+  } @else {
+    <div class="media-list">
+      @for (product of products(); track product.id) {
+        <app-product-images
+          class="motion-stagger"
+          [style.--i]="$index"
+          [productId]="product.id"
+          [heading]="product.name"
+        />
+      }
+    </div>
+  }
+</section>

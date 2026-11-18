@@ -1,0 +1,118 @@
+<section class="form-page">
+  <a class="back-link motion-enter" routerLink="/seller/products">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    My products
+  </a>
+
+  <div
+    class="form-card motion-enter-delay"
+    [class.motion-shake]="shake()"
+    (animationend)="shake.set(false)"
+  >
+    <header class="form-header">
+      <h2>{{ productId ? 'Edit product' : 'New product' }}</h2>
+      <p>
+        {{
+          productId
+            ? 'Change the details and save.'
+            : 'Fill in the details of the product you want to sell.'
+        }}
+      </p>
+    </header>
+
+    @if (loading()) {
+      <p class="state-text" aria-live="polite">Loading the product…</p>
+    } @else if (loadError()) {
+      <div class="form-alert" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ loadError() }}</span>
+      </div>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>Name</mat-label>
+          <input matInput formControlName="name" maxlength="100" />
+          @if (form.controls.name.hasError('required')) {
+            <mat-error>Name is required</mat-error>
+          } @else if (form.controls.name.hasError('maxlength')) {
+            <mat-error>At most 100 characters</mat-error>
+          } @else if (form.controls.name.hasError('server')) {
+            <mat-error>{{ form.controls.name.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Description</mat-label>
+          <textarea matInput formControlName="description" rows="4" maxlength="1000"></textarea>
+          <mat-hint align="end">{{ form.controls.description.value.length }} / 1000</mat-hint>
+          @if (form.controls.description.hasError('maxlength')) {
+            <mat-error>At most 1000 characters</mat-error>
+          } @else if (form.controls.description.hasError('server')) {
+            <mat-error>{{ form.controls.description.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="form-row">
+          <mat-form-field appearance="outline">
+            <mat-label>Price</mat-label>
+            <input
+              matInput
+              type="number"
+              formControlName="price"
+              min="0.01"
+              step="0.01"
+              inputmode="decimal"
+            />
+            <span matTextPrefix>€&nbsp;</span>
+            @if (form.controls.price.hasError('required')) {
+              <mat-error>Price is required</mat-error>
+            } @else if (form.controls.price.hasError('min')) {
+              <mat-error>Price must be greater than 0</mat-error>
+            } @else if (form.controls.price.hasError('server')) {
+              <mat-error>{{ form.controls.price.getError('server') }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Quantity</mat-label>
+            <input
+              matInput
+              type="number"
+              formControlName="quantity"
+              min="0"
+              step="1"
+              inputmode="numeric"
+            />
+            @if (form.controls.quantity.hasError('required')) {
+              <mat-error>Quantity is required</mat-error>
+            } @else if (form.controls.quantity.hasError('min')) {
+              <mat-error>Quantity can't be negative</mat-error>
+            } @else if (form.controls.quantity.hasError('pattern')) {
+              <mat-error>Use a whole number</mat-error>
+            } @else if (form.controls.quantity.hasError('server')) {
+              <mat-error>{{ form.controls.quantity.getError('server') }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        @if (errorMessage()) {
+          <div class="form-alert" role="alert">
+            <mat-icon>error</mat-icon>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+
+        <button class="submit-button" type="submit" [disabled]="submitting()">
+          @if (submitting()) {
+            <mat-spinner class="submit-spinner" diameter="18" />
+          }
+          {{ submitting() ? 'Saving…' : productId ? 'Save changes' : 'Create product' }}
+        </button>
+      </form>
+    }
+  </div>
+
+  @if (productId && !loading() && !loadError()) {
+    <app-product-images class="motion-enter-delay" [productId]="productId" />
+  }
+</section>

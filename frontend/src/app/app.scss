@@ -1,0 +1,215 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  border-bottom: 1px solid rgb(228 231 236 / 80%);
+  background: rgb(255 255 255 / 88%);
+  backdrop-filter: blur(16px);
+}
+
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100% - 2rem, 1200px);
+  min-height: 72px;
+  margin-inline: auto;
+}
+
+.brand {
+  color: var(--color-text);
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+}
+
+.brand::before {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-primary), #8b5cf6);
+  box-shadow: 0 0 0 5px rgb(91 76 240 / 12%);
+  content: '';
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  a {
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px;
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      color 160ms ease,
+      background-color 160ms ease,
+      transform 160ms ease;
+
+    &:hover {
+      color: var(--color-text);
+      background: #f2f4f7;
+    }
+
+    &.active {
+      color: var(--color-primary);
+    }
+  }
+
+  .signup-link {
+    margin-left: 0.35rem;
+    color: #ffffff;
+    background: var(--color-primary);
+    box-shadow: var(--shadow-sm);
+
+    &:hover,
+    &.active {
+      color: #ffffff;
+      background: var(--color-primary-dark);
+      transform: translateY(-1px);
+    }
+  }
+}
+
+// Signed-in account: badge + email + role, fades in after sign-in
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: 0.5rem;
+  padding: 0.3rem 0.75rem 0.3rem 0.3rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  animation: rise-in var(--motion-base) var(--ease-out) backwards;
+}
+
+.account-badge {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--color-primary), #8b5cf6);
+  font-weight: 700;
+}
+
+.account-details {
+  display: grid;
+  line-height: 1.15;
+}
+
+.account-email {
+  max-width: 18ch;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-role {
+  color: var(--color-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.signout-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  background: transparent;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-surface-soft);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+.main-content {
+  width: min(100% - 2rem, 1200px);
+  margin-inline: auto;
+  padding-block: 3rem;
+}
+
+@media (max-width: 600px) {
+  // Small screens: brand on the first row, the links on a full-width second row
+  .navbar {
+    flex-wrap: wrap;
+    min-height: 0;
+    padding-block: 0.6rem;
+    row-gap: 0.35rem;
+  }
+
+  .nav-links {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.1rem;
+
+    a {
+      padding: 0.55rem;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    .signup-link {
+      margin-left: 0;
+    }
+  }
+
+  .main-content {
+    padding-block: 2rem;
+  }
+
+  // Small screens: badge only, icon-only sign-out
+  .account {
+    margin-left: 0.25rem;
+    padding: 0.2rem;
+  }
+
+  .account-details,
+  .signout-button span {
+    display: none;
+  }
+
+  .signout-button {
+    padding: 0.5rem;
+  }
+}

@@ -344,3 +344,63 @@ Plan and reasoning: [docs/MR-JENK.md](docs/MR-JENK.md). Each item is discussed b
       what `setup.sh` generates (passwords, agent SSH key — no own SSH key needed), checks before starting
 - [x] Dry run from a fresh clone: J1…J10 in [docs/REQUIREMENTS.md § 5](docs/REQUIREMENTS.md) — passed
       2026-11-14 ([MR-JENK § 20](docs/MR-JENK.md))
+
+---
+
+## 9. safe-zone — SonarQube code quality (ADR-018 … ADR-022) — R-SQ-01…12
+
+Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discussed before it's built.
+
+### Work log
+
+#### 2026-11-23 — safe-zone analysis
+
+- Analysed the project for the safe-zone brief and audit: existing Jenkins pipeline (where analysis + quality gate
+  fit), backend/frontend test setup, Git hosting, host resources, Jenkins job configuration.
+- Found: brief requires GitHub but the repo is on zone01; Community Build analyses only `main`; no coverage
+  reports; Jenkins job and README still point at `aandriko/mr-jenk.git`; RAM tight; port 5432 taken.
+- Documented the plan (docs/SAFE-ZONE.md), requirements R-SQ-01…12 and audit S1…S13, proposed ADR-018 … ADR-022.
+  Open questions Q1 … Q8 in docs/SAFE-ZONE.md § 13. **No code or configuration was changed.**
+
+### Phase 0 — Decisions and prerequisites
+- [ ] Answer Q1 … Q8 ([docs/SAFE-ZONE.md § 13](docs/SAFE-ZONE.md)); ADR-018 … ADR-022 Accepted
+- [ ] Point the Jenkins job (`casc.yaml`) and the README clone steps at the safe-zone repository (per Q1)
+
+### Phase 1 — SonarQube in Docker (R-SQ-01, R-SQ-02, R-SQ-08)
+- [ ] `sonarqube/`: `docker-compose.yml` (pinned Community Build + PostgreSQL, `127.0.0.1:9000`, shared network
+      with Jenkins), `.env.example`, README; secrets in git-ignored `sonarqube/secrets/`
+- [ ] `setup.sh`: admin password, force authentication, private projects, users/groups, projects, quality gate,
+      webhook with secret, analysis tokens
+- [ ] Checks: anonymous 401, `viewer` can't administer, token scoped to its project; `docker stats` memory
+
+### Phase 2 — Coverage and first analysis (R-SQ-02, R-SQ-09)
+- [ ] JaCoCo XML for unit + integration tests (backend)
+- [ ] Vitest coverage `lcov` (frontend)
+- [ ] First analysis of `safe-zone-backend` and `safe-zone-frontend`; review the findings
+
+### Phase 3 — Jenkins (R-SQ-04, R-SQ-05, R-SQ-06)
+- [ ] SonarQube Scanner plugin (pinned) + server config in `casc.yaml`; `sonar-token` credential
+- [ ] Stages *Code analysis* (backend ∥ frontend) and *Quality gate* (`waitForQualityGate abortPipeline: true`)
+      before *Docker images*; linted
+- [ ] Nightly analysis of `main`
+- [ ] Check on a test branch: deliberate vulnerability → gate red → build FAILED, nothing deployed, Discord ❌
+
+### Phase 4 — GitHub (R-SQ-03)
+- [ ] Repository / remotes per Q1; self-hosted Actions runner on this machine
+- [ ] Workflow: analysis on every push / PR, fails on a red gate; `SONAR_TOKEN` secret; PR project keys + clean-up
+- [ ] Check: a push starts the workflow and a new analysis appears in SonarQube
+
+### Phase 5 — Review and approval (R-SQ-07)
+- [ ] Branch protection on `main`: PR required, 1 approval, stale approvals dismissed, required checks, no force push
+- [ ] `CODEOWNERS`, PR template
+- [ ] Check: PR with an issue blocked; fixed + approved → merged → deployed by Jenkins
+
+### Phase 6 — Fix the findings (R-SQ-10)
+- [ ] Fix bugs / vulnerabilities / hotspots / code smells through PRs; false positives marked with a reason
+
+### Phase 7 — Bonus (R-SQ-11, R-SQ-12) — only if Q7 = yes
+- [ ] Quality-gate line in the Discord message; SonarQube email notifications (optional)
+- [ ] SonarQube for IDE in connected mode; `.vscode/extensions.json` recommendation
+
+### Phase 8 — Audit
+- [ ] README: safe-zone set-up from a fresh clone; AUDIT-ANSWERS S1 … S13 + demo script; dry run

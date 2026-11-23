@@ -202,3 +202,38 @@ Checklist: [TODO.md § 8](../TODO.md).
   only one can run at a time.
 - zone01 allows no tokens and no SSH, so Jenkins clones the private repo with a team member's zone01 login
   (`gitea-login`, ADR-013 correction); if that password changes, update `jenkins/secrets/gitea_password`.
+
+---
+
+## safe-zone — SonarQube code quality (started 2026-11-23)
+
+Plan: [SAFE-ZONE.md](SAFE-ZONE.md). Requirements: [REQUIREMENTS.md § 6](REQUIREMENTS.md#6-safe-zone--code-quality-requirements-sonarqube).
+Checklist: [TODO.md § 9](../TODO.md).
+
+### safe-zone — Done
+
+- ✅ Analysis of the project for the safe-zone brief and audit (2026-11-23); plan, requirements R-SQ-01 … R-SQ-12,
+  audit S1 … S13 and proposed ADR-018 … ADR-022 documented. No code or configuration changed.
+
+### safe-zone — Status
+
+| Area | Status |
+|---|---|
+| SonarQube in Docker, configured, secured | ❌ phase 1 |
+| Coverage reports (JaCoCo, Vitest lcov) | ❌ phase 2 |
+| Analysis + quality gate in Jenkins (fails the build) | ❌ phase 3 |
+| GitHub integration (analysis on every push) | ❌ phase 4, needs Q1 |
+| Review and approval process | ❌ phase 5 |
+| Issues fixed and committed | ❌ phase 6 |
+| Bonus: notifications, IDE | ❌ phase 7, needs Q7 |
+
+### safe-zone — Known issues found in the analysis
+
+- The brief names GitHub; the repository is on zone01 Gitea, and ADR-013 rejected GitHub (ADR-019, Q1).
+- SonarQube Community Build analyses only the main branch (no PR analysis or decoration); PRs need their own
+  throw-away project keys (ADR-020).
+- No coverage reports yet (no JaCoCo, no Vitest coverage): the default gate would fail on coverage.
+- The Jenkins job (`casc.yaml`) and the README still point at the old repository `aandriko/mr-jenk.git`.
+- RAM is tight (SonarQube + Elasticsearch ~2 GB on top of the app and Jenkins): stop unrelated containers.
+- Branch protection on private GitHub repositories may need GitHub Pro (Student Pack) — to verify.
+- Port 5432 is in use on the host: PostgreSQL for SonarQube must not be published.

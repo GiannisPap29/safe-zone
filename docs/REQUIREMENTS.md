@@ -218,3 +218,54 @@ Status legend as above.
 | 🚀 Deployment | Reliable, repeatable deployment |
 | 🔔 Notifications | Accurate, timely build and deployment updates |
 | 🧩 Pipeline quality | Clear structure, proper stage configuration, maintainability |
+
+---
+
+## 6. safe-zone — Code quality requirements (SonarQube)
+
+Added 2026-11-23 from the safe-zone brief and its audit. Plan: [SAFE-ZONE.md](SAFE-ZONE.md); proposed decisions
+ADR-018 … ADR-022. Status legend as above. Nothing is built yet.
+
+### 6.1 Requirements
+
+| ID | Requirement | Status |
+|---|---|---|
+| R-SQ-01 | SonarQube runs locally in Docker (official image) | ❌ |
+| R-SQ-02 | SonarQube web interface accessible and configured for the project's codebase (backend + frontend) | ❌ |
+| R-SQ-03 | SonarQube integrated with the **GitHub** repository; analysis triggered on **every push** (webhooks or GitHub Actions) | ❌ depends on Q1 (source host, ADR-019) |
+| R-SQ-04 | Code analysis automated in the CI/CD pipeline | ❌ |
+| R-SQ-05 | The pipeline **fails** when SonarQube detects code quality or security issues (quality gate) | ❌ |
+| R-SQ-06 | SonarQube runs regularly (continuous monitoring) | ❌ |
+| R-SQ-07 | Code review and approval process: changes reviewed and approved by a team member before merge | ❌ |
+| R-SQ-08 | SonarQube permissions and access controls prevent unauthorized access to analysis results | ❌ |
+| R-SQ-09 | SonarQube rules (quality profiles, quality gate) configured correctly; issues identified accurately | ❌ |
+| R-SQ-10 | Code quality issues found by SonarQube are fixed and committed to the repository | ❌ |
+| R-SQ-11 | *(bonus)* Email or Slack notifications for analysis results | ❌ in scope? (Q7) |
+| R-SQ-12 | *(bonus)* SonarQube integrated with the IDE for real-time feedback | ❌ in scope? (Q7) |
+
+### 6.2 safe-zone audit questions → requirements
+
+| # | Audit question | Requirements | Ready? |
+|---|---|---|---|
+| S1 | Is the SonarQube web interface accessible and configured for the project's codebase? | R-SQ-01, R-SQ-02 | ❌ |
+| S2 | Is SonarQube integrated with GitHub, and does it trigger analysis on every push? | R-SQ-03 | ❌ |
+| S3 | Is SonarQube configured correctly with Docker, and does it analyse code during the CI/CD pipeline? | R-SQ-01, R-SQ-04 | ❌ |
+| S4 | Does the CI/CD pipeline analyse code correctly and fail on quality or security issues? | R-SQ-04, R-SQ-05 | ❌ |
+| S5 | Is there a code review and approval process? | R-SQ-07 | ❌ |
+| S6 | *Comprehension:* can the student explain the steps to set up SonarQube? | R-SQ-01, R-SQ-02 | ❌ |
+| S7 | *Comprehension:* can the student describe the integration with CI/CD and GitHub? | R-SQ-03, R-SQ-04 | ❌ |
+| S8 | *Comprehension:* can the student explain SonarQube's role in code analysis and quality improvement? | R-SQ-05, R-SQ-09, R-SQ-10 | ❌ |
+| S9 | Are permissions set to prevent unauthorized access to analysis results? | R-SQ-08 | ❌ |
+| S10 | Are rules configured correctly, and are issues identified accurately? | R-SQ-09 | ❌ |
+| S11 | Are code quality issues addressed and committed to the repository? | R-SQ-10 | ❌ |
+| S12 | *(bonus)* Are notifications in place for analysis results? | R-SQ-11 | ❌ |
+| S13 | *(bonus)* Are IDE integrations in place for real-time feedback? | R-SQ-12 | ❌ |
+
+### 6.3 safe-zone assessment criteria (from the brief)
+
+| Criterion | What is evaluated |
+|---|---|
+| Setup | SonarQube set up and configured with Docker |
+| Integration | SonarQube integrated with the GitHub repository and the CI/CD pipeline |
+| Analysis | Code quality and security issues detected effectively |
+| Process | Code review and approval implemented |

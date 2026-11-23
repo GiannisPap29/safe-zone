@@ -50,6 +50,12 @@ buy-01 is a school e-commerce project: Spring Boot microservices (`ecommerce-pla
 - Before pushing a `Jenkinsfile` change, validate it with Jenkins' linter
   (`POST /pipeline-model-converter/validate`, command in [jenkins/README.md](jenkins/README.md)).
 
+## safe-zone — SonarQube
+
+- Plan, open questions and evidence: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md) (ADR-018 … ADR-022, **Proposed**);
+  requirements R-SQ-01…12 / audit S1…S13 in [docs/REQUIREMENTS.md § 6](docs/REQUIREMENTS.md); checklist TODO.md § 9.
+- Nothing is built until the open questions (Q1 … Q8) are answered; Q1 (GitHub vs zone01) decides phases 4–5.
+
 ## Local testing notes
 
 - Use `mongo:8.2`: `mongo:8.0` doesn't start on Linux kernel 6.19+ (MongoDB bug SERVER-121912). The root

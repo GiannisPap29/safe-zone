@@ -24,6 +24,11 @@ Decisions are made one at a time and recorded here.
 | [015](#adr-015--mr-jenk-deployment-and-rollback) | mr-jenk: deployment and rollback | Accepted |
 | [016](#adr-016--mr-jenk-environments-and-build-parameters) | mr-jenk: environments and build parameters | Withdrawn |
 | [017](#adr-017--mr-jenk-frontend-test-runner-in-ci) | mr-jenk: frontend test runner in CI | Accepted |
+| [018](#adr-018--safe-zone-sonarqube-hosting-and-security) | safe-zone: SonarQube hosting and security | Proposed |
+| [019](#adr-019--safe-zone-source-host-and-github-integration) | safe-zone: source host and GitHub integration | Proposed |
+| [020](#adr-020--safe-zone-analysis-in-the-pipeline-and-quality-gate) | safe-zone: analysis in the pipeline and quality gate | Proposed |
+| [021](#adr-021--safe-zone-code-review-and-approval) | safe-zone: code review and approval | Proposed |
+| [022](#adr-022--safe-zone-notifications-and-ide-bonus) | safe-zone: notifications and IDE (bonus) | Proposed |
 
 ---
 
@@ -536,3 +541,77 @@ B. Switch to Karma + Jasmine (`@angular/build:karma`): rewrite the test setup, n
 
 **Proposal.** A. The brief's wording is a hint, not a requirement; Vitest gives the same result (automatic tests,
 failing build on a failing test, JUnit report) without rewriting working tests or adding a browser to the agent.
+
+---
+
+## ADR-018 — safe-zone: SonarQube hosting and security
+
+**Status: Proposed (2026-11-23).** Details: [SAFE-ZONE.md § 3, § 8](SAFE-ZONE.md).
+
+**Context.** The brief asks for SonarQube in Docker on the local machine. Community Build is free; the embedded H2
+database is for trials only. SonarQube has no configuration-as-code, and starts with `admin` / `admin`.
+
+**Options.** A. `docker run sonarqube` with H2. B. Own compose project `sonarqube/` with SonarQube Community Build +
+PostgreSQL, configured by a Web API script. C. Add SonarQube to `jenkins/docker-compose.yml`.
+
+**Proposal.** B: pinned images, UI on `127.0.0.1:9000` only, PostgreSQL not published, a shared Docker network with
+Jenkins (scanner → `sonarqube:9000`, webhook → Jenkins). An idempotent `sonarqube/setup.sh` sets the admin password
+from a git-ignored secret, *Force user authentication*, private projects, users (one admin per team member + demo
+`viewer`), the quality gate, the Jenkins webhook (with secret) and per-project analysis tokens.
+
+---
+
+## ADR-019 — safe-zone: source host and GitHub integration
+
+**Status: Proposed (2026-11-23).** Revisits ADR-013 (Gitea only). Details: [SAFE-ZONE.md § 5](SAFE-ZONE.md).
+
+**Context.** The safe-zone brief and audit ask explicitly for **GitHub** integration (webhooks or GitHub Actions,
+analysis on every push) and a review/approval process. The repository is on zone01 Gitea (private, no tokens, no SSH).
+A local SonarQube can't be reached by GitHub-hosted runners, and GitHub webhooks can't reach a local Jenkins.
+
+**Options.** A. GitHub primary: PRs, reviews and branch protection on GitHub; GitHub Actions on a **self-hosted
+runner** on this machine; Jenkins polls GitHub with a read-only token; zone01 receives `main` for submission.
+B. zone01 primary, GitHub mirror with Actions. C. zone01 only, Gitea branch protection.
+
+**Proposal.** A. It answers the GitHub audit questions literally, the runner needs no public URL, and Jenkins no longer
+needs a personal zone01 password (the accepted risk of ADR-013). Open: private repo + Student Pack (branch protection
+on private repos needs Pro — to verify) or public repo.
+
+---
+
+## ADR-020 — safe-zone: analysis in the pipeline and quality gate
+
+**Status: Proposed (2026-11-23).** Details: [SAFE-ZONE.md § 4, § 7](SAFE-ZONE.md).
+
+**Context.** Community Build analyses only one branch per project (no branch/PR analysis). The project has no
+coverage reports yet. The pipeline must fail when SonarQube finds issues.
+
+**Proposal.**
+- Two projects: `safe-zone-backend` (sonar-maven-plugin, JaCoCo) and `safe-zone-frontend` (SonarScanner CLI, Vitest
+  `lcov`).
+- Jenkins: *Code analysis* (backend ∥ frontend) and *Quality gate* (`waitForQualityGate abortPipeline: true`) after
+  *Integration tests*, before *Docker images*: a red gate stops the build and nothing is deployed.
+- `main` → the main projects; PRs / other branches → throw-away keys `…-pr-<n>` (no third-party branch plugin).
+- Rules: built-in **Sonar way** profiles; custom gate `safe-zone` on new code (Sonar way conditions, coverage ≥ 80 %).
+- Continuous monitoring: every push plus a nightly analysis of `main`.
+
+---
+
+## ADR-021 — safe-zone: code review and approval
+
+**Status: Proposed (2026-11-23).** Depends on ADR-019. Details: [SAFE-ZONE.md § 6](SAFE-ZONE.md).
+
+**Proposal.** `main` protected: changes only through pull requests, at least **1 approval** from the other team
+member, stale approvals dismissed on new commits, required status checks (SonarQube quality gate + Jenkins build),
+no force pushes, rules apply to admins. `CODEOWNERS` and a PR template with a checklist. False positives are marked
+in SonarQube with a reason and reviewed in the PR.
+
+---
+
+## ADR-022 — safe-zone: notifications and IDE (bonus)
+
+**Status: Proposed (2026-11-23).** In scope only if the team agrees (Q7). Details: [SAFE-ZONE.md § 10](SAFE-ZONE.md).
+
+**Proposal.** Notifications: the existing Discord message (ADR-014) gains the quality-gate result; SonarQube email
+notifications via SMTP optional. IDE: SonarQube for IDE (VS Code / IntelliJ) in connected mode to the local
+SonarQube, recommended in `.vscode/extensions.json`; tokens stay in each developer's IDE.

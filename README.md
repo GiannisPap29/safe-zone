@@ -15,6 +15,10 @@ Users register as **CLIENT** (browse products) or **SELLER** (manage their own p
 > back when the deployment fails and notify the team. Status: **working** (2026-11-14). See
 > [mr-jenk — Jenkins CI/CD](#mr-jenk--jenkins-cicd) and [docs/MR-JENK.md](docs/MR-JENK.md).
 
+> **safe-zone (started 2026-11-23):** adds **SonarQube** code-quality and security analysis: SonarQube in Docker,
+> analysis on every push and in the Jenkins pipeline (a failed quality gate stops the build), GitHub integration and a
+> pull-request review and approval process. Status: **planned, not built yet**. See [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md).
+
 ---
 
 ## Documentation
@@ -31,7 +35,8 @@ Users register as **CLIENT** (browse products) or **SELLER** (manage their own p
 | [postman/README.md](postman/README.md) | Postman collection and environments: import and run |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Requirement checklist and known issues |
 | [docs/MR-JENK.md](docs/MR-JENK.md) | **mr-jenk:** Jenkins CI/CD plan — pipeline, tests, deployment, rollback, notifications, security |
-| [TODO.md](TODO.md) | Remaining work: frontend, end-to-end tests, audit dry run; mr-jenk checklist (§ 8) |
+| [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md) | **safe-zone:** SonarQube plan — Docker setup, pipeline quality gate, GitHub integration, review process, security |
+| [TODO.md](TODO.md) | Remaining work: frontend, end-to-end tests, audit dry run; mr-jenk checklist (§ 8); safe-zone checklist (§ 9) |
 
 ---
 

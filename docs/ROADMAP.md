@@ -200,8 +200,8 @@ Checklist: [TODO.md § 8](../TODO.md).
   as skipped (the classic Stage View still paints them red — use the **Stages** view for the demo).
 - The Jenkins deployment (`buy01-production`) and a manual `docker compose up` share container names and port 443:
   only one can run at a time.
-- zone01 allows no tokens and no SSH, so Jenkins clones the private repo with a team member's zone01 login
-  (`gitea-login`, ADR-013 correction); if that password changes, update `jenkins/secrets/gitea_password`.
+- ~~Jenkins cloned the private zone01 repo with a team member's zone01 login (`gitea-login`)~~ — removed 2026-12-02:
+  the source is the public GitHub repository, cloned without a credential (ADR-019).
 
 ---
 
@@ -214,13 +214,21 @@ Checklist: [TODO.md § 9](../TODO.md).
 
 - ✅ Analysis of the project for the safe-zone brief and audit (2026-11-23); plan, requirements R-SQ-01 … R-SQ-12,
   audit S1 … S13 and proposed ADR-018 … ADR-022 documented. No code or configuration changed.
+- ✅ GitHub is the main repository (2026-12-02, ADR-019): Jenkins scans `GiannisPap29/safe-zone` without a credential;
+  the zone01 login (`gitea-login`) was removed from Jenkins.
+- ✅ Phase 1 (2026-12-02): SonarQube Community Build 26.11 + PostgreSQL 18.7 in Docker (`sonarqube/`), configured by
+  `setup.sh`: admin password replaced, sign-in required, private projects, team admins + read-only viewer, projects
+  and project-scoped analysis tokens. Permission checks passed (anonymous 401, viewer 403 on every change).
+- ✅ Phase 2 (2026-12-02): JaCoCo (backend, unit + integration merged) and Vitest coverage (frontend); first analysis:
+  backend 1 bug, 3 vulnerabilities (CSRF), 12 % duplication; frontend 7 bugs (unhandled promises). Both gates "OK"
+  because the default gate checks only new code (Q4).
 
 ### safe-zone — Status
 
 | Area | Status |
 |---|---|
-| SonarQube in Docker, configured, secured | ❌ phase 1 |
-| Coverage reports (JaCoCo, Vitest lcov) | ❌ phase 2 |
+| SonarQube in Docker, configured, secured | ✅ phase 1 (2026-12-02) |
+| Coverage reports (JaCoCo, Vitest lcov) | ✅ phase 2: backend 86 %, frontend 90 % (2026-12-02) |
 | Analysis + quality gate in Jenkins (fails the build) | ❌ phase 3 |
 | GitHub integration (analysis on every push) | ❌ phase 4, needs Q1 |
 | Review and approval process | ❌ phase 5 |
@@ -232,8 +240,13 @@ Checklist: [TODO.md § 9](../TODO.md).
 - ~~The brief names GitHub; the repository is on zone01 Gitea~~ — 2026-12-02: GitHub is the main repository (ADR-019).
 - SonarQube Community Build analyses only the main branch (no PR analysis or decoration); PRs need their own
   throw-away project keys (ADR-020).
-- No coverage reports yet (no JaCoCo, no Vitest coverage): the default gate would fail on coverage.
+- ~~No coverage reports yet~~ — JaCoCo and Vitest coverage added (phase 2).
+- The default quality gate checks only new code, so the first analysis passes despite 3 vulnerabilities and 8 bugs (Q4).
+- gateway and discovery have no tests: their code counts as uncovered.
+- An empty `~/.docker/config.json` breaks Testcontainers locally (see DEVELOPMENT.md).
 - ~~The Jenkins job and the README point at the old repository `aandriko/mr-jenk.git`~~ — now GitHub (2026-12-02).
 - RAM is tight (SonarQube + Elasticsearch ~2 GB on top of the app and Jenkins): stop unrelated containers.
 - ~~Branch protection on private GitHub repositories may need GitHub Pro~~ — the repo is public.
-- Port 5432 is in use on the host: PostgreSQL for SonarQube must not be published.
+- Port 5432 is in use on the host: PostgreSQL for SonarQube must not be published (it isn't).
+- SonarQube's default permissions are too open (every signed-in user can analyse, create projects, change issues and
+  review hotspots); `setup.sh` removes them — don't re-grant them in the UI.

@@ -40,6 +40,16 @@
         <jjwt.version>0.12.6</jjwt.version>
         <!-- S3 API client, used by media-service for Cloudflare R2 (ADR-005) -->
         <aws-sdk.version>2.55.5</aws-sdk.version>
+
+        <!-- safe-zone: code coverage and SonarQube analysis (ADR-020) -->
+        <jacoco.version>0.8.16</jacoco.version>
+        <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+        <!-- One SonarQube project for every backend module. The server URL and the token come from the environment
+             (SONAR_HOST_URL, SONAR_TOKEN), never from this file. -->
+        <sonar.projectKey>safe-zone-backend</sonar.projectKey>
+        <sonar.projectName>safe-zone-backend</sonar.projectName>
+        <!-- Each module's JaCoCo XML report (written by the "report" execution below) -->
+        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
     <dependencyManagement>
@@ -79,5 +89,50 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- SonarQube analysis: ./mvnw sonar:sonar (safe-zone, ADR-020) -->
+                <plugin>
+                    <groupId>org.sonarsource.scanner.maven</groupId>
+                    <artifactId>sonar-maven-plugin</artifactId>
+                    <version>${sonar-maven-plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <!-- Code coverage for SonarQube (safe-zone, ADR-020). The agent records every test run into
+                 target/jacoco.exec and appends, so the unit tests (package) and the integration tests (a later
+                 "test" run without "clean") end up in one report: target/site/jacoco/jacoco.xml -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                        <configuration>
+                            <formats>
+                                <format>XML</format>
+                                <format>HTML</format>
+                            </formats>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

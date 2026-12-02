@@ -190,7 +190,7 @@ Status legend as above.
 | R-CI-08 | Rollback strategy when a deployment fails | ✅ failed smoke test in #3 → automatic redeploy of `:stable` (#2), app kept running |
 | R-CI-09 | Email or Slack notifications that clearly show build **and** deployment results | ✅ Discord message on every build: deployed (#5) and rolled back (#6) sent; Discord instead of email/Slack (ADR-014) |
 | R-CI-10 | Jenkins permissions prevent unauthorized access or changes | ✅ no anonymous access, no sign-up, matrix roles admin / developer / viewer (verified 2026-11-13) |
-| R-CI-11 | Sensitive data (API keys, passwords) in Jenkins credentials / environment variables, never in the repo | ✅ credentials store (`buy01-env` file, `discord-webhook`, `gitea-login`, `agent-ssh-key`) filled from git-ignored files; used via `withCredentials`, masked in the logs ("Masking supported pattern matches of $DISCORD_WEBHOOK") |
+| R-CI-11 | Sensitive data (API keys, passwords) in Jenkins credentials / environment variables, never in the repo | ✅ credentials store (`buy01-env` file, `discord-webhook`, `agent-ssh-key`; `gitea-login` removed 2026-12-02, the GitHub repo needs none) filled from git-ignored files; used via `withCredentials`, masked in the logs ("Masking supported pattern matches of $DISCORD_WEBHOOK") |
 | R-CI-12 | Jenkinsfile well organized and readable, following best practices | ✅ reviewed (MR-JENK § 18): declarative, per-stage agents, helpers, limits, secrets only via `withCredentials` |
 | R-CI-13 | Test reports clear, complete and stored for future reference | ✅ JUnit reports of all 3 test stages per build, 30 builds kept |
 
@@ -230,15 +230,15 @@ ADR-018 … ADR-022. Status legend as above. Nothing is built yet.
 
 | ID | Requirement | Status |
 |---|---|---|
-| R-SQ-01 | SonarQube runs locally in Docker (official image) | ❌ |
-| R-SQ-02 | SonarQube web interface accessible and configured for the project's codebase (backend + frontend) | ❌ |
+| R-SQ-01 | SonarQube runs locally in Docker (official image) | ✅ Community Build 26.11 + PostgreSQL 18.7 in `sonarqube/` (2026-12-02) |
+| R-SQ-02 | SonarQube web interface accessible and configured for the project's codebase (backend + frontend) | ✅ http://localhost:9000; `safe-zone-backend` (Maven scanner, JaCoCo) and `safe-zone-frontend` (CLI scanner, Vitest lcov) analysed (2026-12-02) |
 | R-SQ-03 | SonarQube integrated with the **GitHub** repository; analysis triggered on **every push** (webhooks or GitHub Actions) | ❌ depends on Q1 (source host, ADR-019) |
 | R-SQ-04 | Code analysis automated in the CI/CD pipeline | ❌ |
 | R-SQ-05 | The pipeline **fails** when SonarQube detects code quality or security issues (quality gate) | ❌ |
 | R-SQ-06 | SonarQube runs regularly (continuous monitoring) | ❌ |
 | R-SQ-07 | Code review and approval process: changes reviewed and approved by a team member before merge | ❌ |
-| R-SQ-08 | SonarQube permissions and access controls prevent unauthorized access to analysis results | ❌ |
-| R-SQ-09 | SonarQube rules (quality profiles, quality gate) configured correctly; issues identified accurately | ❌ |
+| R-SQ-08 | SonarQube permissions and access controls prevent unauthorized access to analysis results | ✅ sign-in required, private projects, read-only viewer, project-scoped tokens; checked with curl (SAFE-ZONE § 14) |
+| R-SQ-09 | SonarQube rules (quality profiles, quality gate) configured correctly; issues identified accurately | 🟡 Sonar way profiles find real issues (SAFE-ZONE § 15); gate conditions open (Q4) |
 | R-SQ-10 | Code quality issues found by SonarQube are fixed and committed to the repository | ❌ |
 | R-SQ-11 | *(bonus)* Email or Slack notifications for analysis results | ❌ in scope? (Q7) |
 | R-SQ-12 | *(bonus)* SonarQube integrated with the IDE for real-time feedback | ❌ in scope? (Q7) |
@@ -247,7 +247,7 @@ ADR-018 … ADR-022. Status legend as above. Nothing is built yet.
 
 | # | Audit question | Requirements | Ready? |
 |---|---|---|---|
-| S1 | Is the SonarQube web interface accessible and configured for the project's codebase? | R-SQ-01, R-SQ-02 | ❌ |
+| S1 | Is the SonarQube web interface accessible and configured for the project's codebase? | R-SQ-01, R-SQ-02 | ✅ both projects analysed |
 | S2 | Is SonarQube integrated with GitHub, and does it trigger analysis on every push? | R-SQ-03 | ❌ |
 | S3 | Is SonarQube configured correctly with Docker, and does it analyse code during the CI/CD pipeline? | R-SQ-01, R-SQ-04 | ❌ |
 | S4 | Does the CI/CD pipeline analyse code correctly and fail on quality or security issues? | R-SQ-04, R-SQ-05 | ❌ |
@@ -255,7 +255,7 @@ ADR-018 … ADR-022. Status legend as above. Nothing is built yet.
 | S6 | *Comprehension:* can the student explain the steps to set up SonarQube? | R-SQ-01, R-SQ-02 | ❌ |
 | S7 | *Comprehension:* can the student describe the integration with CI/CD and GitHub? | R-SQ-03, R-SQ-04 | ❌ |
 | S8 | *Comprehension:* can the student explain SonarQube's role in code analysis and quality improvement? | R-SQ-05, R-SQ-09, R-SQ-10 | ❌ |
-| S9 | Are permissions set to prevent unauthorized access to analysis results? | R-SQ-08 | ❌ |
+| S9 | Are permissions set to prevent unauthorized access to analysis results? | R-SQ-08 | ✅ |
 | S10 | Are rules configured correctly, and are issues identified accurately? | R-SQ-09 | ❌ |
 | S11 | Are code quality issues addressed and committed to the repository? | R-SQ-10 | ❌ |
 | S12 | *(bonus)* Are notifications in place for analysis results? | R-SQ-11 | ❌ |

@@ -22,14 +22,12 @@ services:
       # Not secret: user names for casc.yaml (passwords are in /run/secrets)
       JENKINS_ADMIN1_ID: ${JENKINS_ADMIN1_ID:?set JENKINS_ADMIN1_ID in jenkins/.env}
       JENKINS_ADMIN2_ID: ${JENKINS_ADMIN2_ID:?set JENKINS_ADMIN2_ID in jenkins/.env}
-      GITEA_USERNAME: ${GITEA_USERNAME:?set GITEA_USERNAME in jenkins/.env}
     secrets:
       - admin1_password
       - admin2_password
       - developer_password
       - viewer_password
       - agent_ssh_key
-      - gitea_password
       - discord_webhook
       - buy01_env
     volumes:
@@ -89,8 +87,6 @@ secrets:
     file: ./secrets/viewer_password
   agent_ssh_key:
     file: ./secrets/agent_ssh_key
-  gitea_password:
-    file: ./secrets/gitea_password
   discord_webhook:
     file: ./secrets/discord_webhook
   # The application's .env at the repo root (same file docker compose uses for the app)

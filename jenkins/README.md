@@ -37,8 +37,8 @@ deployment.
 
 ```bash
 ./jenkins/setup.sh                                          # once
-# edit jenkins/.env: JENKINS_ADMIN1_ID, JENKINS_ADMIN2_ID, GITEA_USERNAME
-# put the zone01 password in jenkins/secrets/gitea_password, the Discord webhook URL in jenkins/secrets/discord_webhook
+# edit jenkins/.env: JENKINS_ADMIN1_ID, JENKINS_ADMIN2_ID
+# put the Discord webhook URL in jenkins/secrets/discord_webhook
 docker compose -f jenkins/docker-compose.yml up -d --build
 ```
 
@@ -56,8 +56,8 @@ made by hand in the UI are overwritten by the file.
 
 ## The pipeline job
 
-`casc.yaml` also creates the **multibranch** job `buy01` (Job DSL): it scans the zone01 repository every 2 minutes
-with the `gitea-login` credential and runs the root [`Jenkinsfile`](../Jenkinsfile) for every branch that has one.
+`casc.yaml` also creates the **multibranch** job `buy01` (Job DSL): it scans the public GitHub repository
+(`GiannisPap29/safe-zone`, ADR-019) every 2 minutes without a credential and runs the root [`Jenkinsfile`](../Jenkinsfile) for every branch that has one.
 A new commit or branch starts a build at the next scan; **Scan Multibranch Pipeline Now** on the job page scans
 immediately.
 
@@ -97,14 +97,11 @@ Jenkins credentials:
 | Credential ID | Type | Source | Used for |
 |---|---|---|---|
 | `agent-ssh-key` | SSH private key (system scope) | `secrets/agent_ssh_key` | controller → agents |
-| `gitea-login` | username + password | `GITEA_USERNAME` + `secrets/gitea_password` | checkout from Gitea (zone01) over HTTPS |
 | `discord-webhook` | secret text | `secrets/discord_webhook` | notifications to `#buy01-ci` |
 | `buy01-env` | secret file | `../.env` (the application's `.env`) | deployment with Docker Compose |
 
-**Git checkout:** the zone01 repository is private, and zone01 offers neither access tokens nor SSH (no deploy
-keys), so Jenkins clones over HTTPS with a team member's zone01 login: the `gitea-login` credential (ADR-013).
-Write the password without leaving it in the shell history:
-`read -rsp 'zone01 password: ' p && printf '%s' "$p" > jenkins/secrets/gitea_password && unset p`.
+**Git checkout:** the GitHub repository is public, so Jenkins clones it over HTTPS without any credential
+(ADR-019). Until 2026-12-02 Jenkins used a zone01 login (`gitea-login`); it was removed when the source moved to GitHub.
 
 In a pipeline they are used only through `withCredentials` / `credentials()`, so Jenkins masks them in the logs.
 

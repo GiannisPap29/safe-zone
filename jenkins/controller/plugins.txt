@@ -12,7 +12,7 @@ pipeline-stage-view:2.41
 # Graph view of the pipeline: stages skipped after a failure are shown as skipped, not as failed
 pipeline-graph-view:1053.v9df19e6ceed2
 
-# Source: Gitea (zone01) over HTTPS with a zone01 login (plain Git, ADR-013)
+# Source: the public GitHub repository over HTTPS, no credential (plain Git, ADR-013, ADR-019)
 git:5.11.0
 
 # Credentials used inside pipelines

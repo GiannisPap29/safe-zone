@@ -1,6 +1,6 @@
 # safe-zone — SonarQube code quality for buy-01
 
-Started: 2026-11-23. **Status: phase 0 in progress** — source host decided (2026-12-02: GitHub main, ADR-019 Accepted); other decisions: § 13.
+Started: 2026-11-23. **Status (2026-12-02):** GitHub is the main repository (ADR-019); **phases 1–2 done** — SonarQube runs in Docker, secured and configured by `setup.sh` (§ 14); coverage reports and the first analysis of both projects (§ 15). Open decisions: § 13.
 
 safe-zone adds **SonarQube** on top of the finished buy-01 platform and its mr-jenk Jenkins pipeline: every push is
 analysed, the pipeline fails (and nothing is deployed) when the quality gate fails, code reaches `main` only through a
@@ -36,7 +36,7 @@ as mr-jenk ([MR-JENK.md](MR-JENK.md)). Whether the bonus (notifications, IDE) is
 |---|---|---|---|
 | G1 | The brief and the audit name **GitHub** (webhooks or GitHub Actions, "integrated with GitHub"); the repository is on **zone01 Gitea**. mr-jenk rejected GitHub (ADR-013 addendum) | The GitHub audit questions can't be answered with zone01 alone | ✅ 2026-12-02: GitHub is the main repository (option A, ADR-019) |
 | G2 | **SonarQube Community Build analyses only the main branch**: no branch or pull-request analysis and no PR decoration (Developer Edition features). A plain analysis of another branch overwrites the main branch's results | A review gate per pull request needs a workaround | Separate throw-away project key per PR / branch (§ 4, Q3) |
-| G3 | **No coverage reports**: no JaCoCo in the poms, no Vitest coverage | SonarQube shows 0 % coverage; the default gate ("Sonar way": coverage on new code ≥ 80 %) fails every PR | JaCoCo XML (backend) + Vitest `lcov` (frontend), code change in phase 2 |
+| G3 | ✅ fixed in phase 2 (§ 15). Was: **no coverage reports**: no JaCoCo in the poms, no Vitest coverage | SonarQube shows 0 % coverage; the default gate ("Sonar way": coverage on new code ≥ 80 %) fails every PR | JaCoCo XML (backend) + Vitest `lcov` (frontend), code change in phase 2 |
 | G4 | The Jenkins job and the README still point at the **old repository** `aandriko/mr-jenk.git` | Jenkins builds the wrong repository for safe-zone | ✅ 2026-12-02: job and README clone step point at `github.com/GiannisPap29/safe-zone` |
 | G5 | SonarQube embeds Elasticsearch: ~2 GB RAM for itself + PostgreSQL; the host had swap full on 2026-11-18 | Slow or killed containers during the demo | Stop unrelated containers (`vetrilon-*`, `freellmapi-*`); heap limits in compose; check `docker stats` in phase 1 |
 | G6 | A local SonarQube (`localhost:9000`) can't be reached by **GitHub-hosted** Actions runners, and a GitHub webhook can't reach a Jenkins behind NAT | GitHub Actions with a cloud runner can't analyse | **Self-hosted** GitHub Actions runner on this machine (outbound connection only), or Jenkins polling GitHub (§ 5) |
@@ -195,9 +195,9 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 
 | Phase | Content | Depends on |
 |---|---|---|
-| 0 | 🟡 Q1, Q2 answered; job + README point at GitHub (2026-12-02). Left: Q3 … Q8, first push to GitHub, `aandriko` as collaborator, remove the unused `gitea-login` | – |
-| 1 | `sonarqube/`: SonarQube + PostgreSQL in Docker, `setup.sh` (admin password, auth, users, projects, gate, tokens, webhook); security checks | ADR-018 |
-| 2 | Coverage: JaCoCo (backend), Vitest `lcov` (frontend); first manual analysis of both projects | phase 1 |
+| 0 | 🟡 Q1, Q2 answered; job + README point at GitHub (2026-12-02). Left: Q3 … Q8, first push to GitHub, `aandriko` as collaborator. `gitea-login` removed | – |
+| 1 | ✅ `sonarqube/`: SonarQube + PostgreSQL in Docker, `setup.sh` (admin password, auth, users, permissions, projects, tokens); security checks (§ 14, 2026-12-02). Quality gate → phase 2/3 (ADR-020), webhook → phase 3 | ADR-018 ✅ |
+| 2 | ✅ Coverage: JaCoCo (backend), Vitest `lcov` (frontend); first manual analysis of both projects (§ 15, 2026-12-02) | phase 1 ✅ |
 | 3 | Jenkins: SonarQube plugin + `casc.yaml`, *Code analysis* + *Quality gate* stages, Discord line; failure check on a test branch | phase 2 |
 | 4 | GitHub: repository / remotes per Q1, self-hosted runner, Actions workflow, PR analysis keys, nightly run | Q1, phase 2 |
 | 5 | Review process: branch protection, `CODEOWNERS`, PR template; demo PR blocked → approved | phase 4 |
@@ -214,6 +214,117 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 | Q3 | How to gate PRs on Community Build (G2)? | Throw-away project key per PR (§ 4); no third-party branch plugin |
 | Q4 | Quality gate thresholds — keep Sonar way's 80 % coverage on new code? | Yes, 80 % on new code; existing code isn't blocked |
 | Q5 | Analysis in Jenkins, GitHub Actions or both? | **Both:** Actions on every push/PR (GitHub check, blocks merge); Jenkins on every build (blocks deploy) |
-| Q6 | SonarQube accounts? | One admin per team member + demo `viewer`, as in Jenkins |
+| Q6 | SonarQube accounts? | ✅ One admin per team member + demo `viewer` (2026-12-02, phase 1) |
 | Q7 | Bonus in scope (notifications, IDE)? mr-jenk skipped its bonus | Yes for this one: both are small (Discord line + SonarQube for IDE); email optional |
-| Q8 | Keep SonarQube running all the time or start it only for builds/demo (RAM, G5)? | Always on during the project and the audit; stop unrelated containers instead |
+| Q8 | Keep SonarQube running all the time or start it only for builds/demo (RAM, G5)? | ✅ Always on (`restart: unless-stopped`, 2026-12-02); it uses ~2 GB |
+
+## 14. safe-zone — Phase 1 result: SonarQube in Docker (2026-12-02)
+
+**Files:** [`sonarqube/`](../sonarqube/README.md) — `docker-compose.yml`, `setup.sh`, `.env.example`, README;
+secrets in git-ignored `sonarqube/secrets/`. `.gitignore` now ignores `sonarqube/secrets/` (`sonarqube/.env` was
+already covered by `.env`).
+
+| Item | As built |
+|---|---|
+| Images | `sonarqube:26.11.0.134175-community` (Java 25, Ubuntu 24.04), `postgres:18.7-alpine` (SonarQube supports PostgreSQL 15–18) |
+| Compose project | `safe-zone-sonarqube`; containers `safe-zone-sonarqube`, `safe-zone-sonarqube-db`; network `safe-zone-sonarqube` (fixed name, for Jenkins in phase 3) |
+| Exposure | `127.0.0.1:9000` only; PostgreSQL not published |
+| DB password | file secret; PostgreSQL reads `POSTGRES_PASSWORD_FILE`, SonarQube's entrypoint is wrapped to set `SONAR_JDBC_PASSWORD` from the file inside the container |
+| Health | `api/system/status` = `UP` (healthy after ~50 s on the first start) |
+| Memory | SonarQube 2.0 GiB, PostgreSQL 120 MiB (`docker stats`) |
+| Web API | users and group membership through the v2 API (`api/users/create`, `api/user_groups/*` are deprecated since 10.4) |
+
+**Found while building:**
+- SonarQube gives **every signed-in user** the global permissions `scan` and `provisioning`, and the default project
+  template gives them `issueadmin` and `securityhotspotadmin`. A "read-only" viewer could have uploaded analyses,
+  created projects, closed issues and marked hotspots safe. `setup.sh` removes all four from `sonar-users`; admins
+  keep them.
+- A project analysis token needs its owner to have *Execute Analysis* on the project: after removing the global
+  `scan`, `setup.sh` grants `scan` per project to `sonar-administrators` (first run failed with 403 before this).
+- A failed token call left an empty token file; tokens are now written to a temporary file and moved into place
+  only when complete.
+
+**Checked (2026-12-02):** `setup.sh` first run → `.env` created, stops; second run → everything created; third and
+fourth runs → nothing changed (idempotent). Logins sent to `curl` on stdin; no secret printed.
+
+| Check | Result |
+|---|---|
+| Anonymous `api/projects/search`, `api/measures/component` | 401 |
+| Default `admin`/`admin` | 401 (replaced) |
+| `viewer` wrong password | 401 |
+| `viewer` reads backend measures | 200 |
+| `viewer` system info / change a setting / create project / create an analysis token | 403 / 403 / 403 / 403 |
+| Team admin system info | 200 |
+| Backend token: valid / reads the frontend project / system info | `valid:true` / 404 / 403 |
+| Global permissions | `sonar-administrators`: admin, gateadmin, profileadmin, provisioning; `sonar-users`: none |
+| Project permissions (both) | `sonar-administrators`: admin, scan, issueadmin, securityhotspotadmin; `sonar-users`: browse, see source |
+| Projects | `safe-zone-backend`, `safe-zone-frontend`, both private |
+| Published ports | `127.0.0.1:9000` only |
+| `down` + `up` | admin login, users and projects kept; anonymous still 401 |
+
+**Not checked yet:** the viewer can't change an issue (needs an analysis with issues — phase 2); a real scanner run
+with each token, and that the backend token is refused for the frontend project (phase 2).
+
+## 15. safe-zone — Phase 2 result: coverage and first analysis (2026-12-02)
+
+**Code changes:**
+
+| File | Change |
+|---|---|
+| `ecommerce-platform/pom.xml` | JaCoCo `0.8.16` for every module (agent + XML/HTML report in the `test` phase); `sonar-maven-plugin` `5.9.0.7382` in `pluginManagement`; `sonar.projectKey` / `projectName` = `safe-zone-backend`; `sonar.coverage.jacoco.xmlReportPaths` per module |
+| `frontend/package.json`, `package-lock.json` | dev dependency `@vitest/coverage-v8` `4.1.11` (same version as Vitest; installed with Node 24.15.0 / the CI npm) |
+| `frontend/angular.json` | unit-test option `coverageReporters: ["lcov", "text-summary"]`; coverage is switched on with `--coverage` |
+| `frontend/sonar-project.properties` | project `safe-zone-frontend`; sources `src` without `*.spec.ts`, specs as tests, `lcov` path |
+| `.gitignore` | `.scannerwork/`, `.sonar/` (scanner work files) |
+
+The `Jenkinsfile` is unchanged: its Maven commands now also produce the JaCoCo reports. The analysis stages come in
+phase 3.
+
+**Coverage merge works:** JaCoCo appends to `target/jacoco.exec`, so the unit run (`clean package`) followed by the
+integration run (`test`, no `clean`) — exactly the two Jenkins stages — gives one report:
+
+| Module | Unit tests only | Unit + integration |
+|---|---|---|
+| user-service | lines 57.1 % | lines 95.8 %, branches 100 % |
+| product-service | lines 50.8 % | lines 95.0 %, branches 86.7 % |
+| media-service | lines 47.4 % | lines 87.1 %, branches 88.1 % |
+| gateway, discovery | no tests → no report (counted as uncovered) | |
+
+Tests: 86 unit + 43 integration (backend), 59 Vitest (frontend), all passing. Frontend coverage: lines 88.7 %,
+branches 87.7 %; the `lcov` file uses relative paths (`src/app/...`) and contains no spec files.
+
+**First analysis (2026-12-02)** — scanners run by hand with each project's token (`SONAR_TOKEN` from the secret file):
+Maven scanner on the host; frontend with the pinned `sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0` image on the
+`safe-zone-sonarqube` network (as Jenkins will).
+
+| Project | Lines of code | Coverage | Duplication | Bugs | Vulnerabilities | Hotspots | Code smells | Gate |
+|---|---|---|---|---|---|---|---|---|
+| `safe-zone-backend` | 2 629 | 86.4 % | **12.0 %** | 1 (C) | **3 (D)** | 0 | 1 (A) | OK |
+| `safe-zone-frontend` | 3 936 | 90.3 % | 1.0 % | **7 (C)** | 0 (A) | 0 | 2 (A) | OK |
+
+| Count | Rule | Where / what |
+|---|---|---|
+| 3 | `java:S4502` (vulnerability) | CSRF protection disabled in the three services' Spring Security configs |
+| 1 | `java:S6218` (bug) | a record with an array field without `equals` / `hashCode` / `toString` on its content |
+| 1 | `java:S8786` | a regular expression with super-linear runtime (ReDoS risk) |
+| 6 | `typescript:S9383` (bug) | promises neither awaited nor `.catch`-ed (e.g. `router.navigate`) |
+| 1 | `typescript:S2699` | a test case without an assertion |
+| 1 | `typescript:S8786` | the same regular-expression issue in the frontend |
+| 1 | `Web:InputWithoutLabelCheck` | an `<input>` without an associated label (accessibility) |
+
+**Why both gates are OK:** the built-in gate checks only **new code**, and on a first analysis everything is old code.
+With it, the pipeline would *not* fail on the issues above → the gate conditions are decision **Q4** (phase 3). The
+findings themselves are triaged and fixed in phase 6; the CSRF ones are probably safe (stateless JWT in the
+`Authorization` header, no cookies) and would be marked so with that reason after review.
+
+**Checks left open in phase 1, now done:**
+
+| Check | Result |
+|---|---|
+| `viewer` *accepts* a real issue | 403 |
+| `viewer` comments on an issue | 200 — SonarQube ties comments to read access; a comment doesn't change any result (test comment deleted) |
+| Backend token used for the frontend project | scanner refused: "You're not authorized to analyze this project" |
+
+**Found:** `~/.docker/config.json` on this machine is empty (one newline). The Docker CLI accepts it, but Testcontainers
+can't parse it and one integration test class failed. Not a project problem (the Jenkins agent has its own home);
+the run above used `DOCKER_CONFIG` pointing to a folder with `{}`. Documented in DEVELOPMENT.md.

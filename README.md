@@ -17,7 +17,8 @@ Users register as **CLIENT** (browse products) or **SELLER** (manage their own p
 
 > **safe-zone (started 2026-11-23):** adds **SonarQube** code-quality and security analysis: SonarQube in Docker,
 > analysis on every push and in the Jenkins pipeline (a failed quality gate stops the build), GitHub integration and a
-> pull-request review and approval process. Status: **planned, not built yet**. See [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md).
+> pull-request review and approval process. Status: **phase 1 done** — SonarQube runs in Docker on <http://localhost:9000> (set up with
+> `./sonarqube/setup.sh`, see [sonarqube/README.md](sonarqube/README.md)). Plan: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md).
 
 ---
 
@@ -277,7 +278,7 @@ always:        one Discord message: result, failed stage, commit, tests, deploym
 |---|---|
 | Jenkins | Official `jenkins/jenkins` 2.580.2 LTS in Docker, configured as code (JCasC), pinned plugins; UI on <http://localhost:8090> (this machine only); controller runs no builds |
 | Agents | 2 SSH agents: `agent-backend` (JDK 21, Docker CLI → the host's Docker), `agent-frontend` (Node 24.15.0); Backend and Frontend run in parallel |
-| Source and trigger | This private repository on **Gitea** (zone01), cloned over HTTPS with a zone01 login (zone01 has no tokens or SSH); scanned every 2 minutes, so a push starts a build within ~2 minutes ([ADR-013](docs/DECISIONS.md#adr-013--mr-jenk-build-trigger)) |
+| Source and trigger | This public repository on **GitHub** (`GiannisPap29/safe-zone`), cloned over HTTPS without a credential; scanned every 2 minutes, so a push starts a build within ~2 minutes ([ADR-013](docs/DECISIONS.md#adr-013--mr-jenk-build-trigger), [ADR-019](docs/DECISIONS.md#adr-019--safe-zone-source-host-and-github-integration)). zone01 keeps a copy of `main` for the school |
 | Tests | JUnit 5 / Testcontainers (backend), Vitest (frontend, kept instead of Karma/Jasmine — [ADR-017](docs/DECISIONS.md#adr-017--mr-jenk-frontend-test-runner-in-ci)), Newman (after deployment); JUnit reports on each build's *Test Result* page, last 30 builds kept |
 | Deployment | Local server: Docker Compose project `buy01-production` at <https://localhost>; images tagged with the build number, promoted to `:stable` after a passing smoke test ([ADR-015](docs/DECISIONS.md#adr-015--mr-jenk-deployment-and-rollback)) |
 | Security | No anonymous access, no sign-up; roles admin / `developer` / `viewer`; secrets only in the Jenkins credentials store, filled from git-ignored files ([jenkins/README.md](jenkins/README.md)) |
@@ -287,8 +288,7 @@ always:        one Discord message: result, failed stage, commit, tests, deploym
 
 Everything secret lives in **git-ignored files** that you create after cloning; nothing secret is in the repository.
 
-**You need:** Linux with Docker + Compose v2 (`docker compose version`), `git`, `openssl`, `ssh-keygen`; a zone01
-account that can read this repository; a Cloudflare R2 bucket (or the team's R2 values); a Discord channel webhook.
+**You need:** Linux with Docker + Compose v2 (`docker compose version`), `git`, `openssl`, `ssh-keygen`; a Cloudflare R2 bucket (or the team's R2 values); a Discord channel webhook.
 Ports **443** (app) and **8090** (Jenkins, local only) must be free. Java, Maven and Node are **not** needed: they
 run inside the containers.
 
@@ -330,29 +330,25 @@ It creates (and never overwrites) `jenkins/.env` and the folder `jenkins/secrets
 | `jenkins/.env` → `DOCKER_GID` | ✅ filled in (your `docker` group id) | nothing |
 | `jenkins/.env` → `JENKINS_AGENT_SSH_PUBKEY` | ✅ filled in | nothing |
 | `jenkins/.env` → `JENKINS_ADMIN1_ID`, `JENKINS_ADMIN2_ID` | placeholders `admin1`, `admin2` | **set** the two admin user names (one per team member) |
-| `jenkins/.env` → `GITEA_USERNAME` | placeholder `change-me` | **set** your zone01 user name |
 | `jenkins/secrets/admin1_password`, `admin2_password`, `developer_password`, `viewer_password` | ✅ random passwords | optional: replace with your own (≥ 12 characters) |
 | `jenkins/secrets/agent_ssh_key` (+ `.pub`) | ✅ new SSH key pair (controller → agents) | nothing — **you don't need any SSH key of your own** |
-| `jenkins/secrets/gitea_password` | placeholder | **write** the zone01 password of `GITEA_USERNAME` |
 | `jenkins/secrets/discord_webhook` | placeholder | **write** the Discord webhook URL |
 
-**4. Write the two secrets** (nothing is shown or kept in the shell history):
+**4. Write the Discord webhook** (nothing is shown or kept in the shell history):
 
 ```bash
-read -rsp 'zone01 password: ' p && printf '%s' "$p" > jenkins/secrets/gitea_password && unset p; echo
 read -rsp 'Discord webhook URL: ' w && printf '%s' "$w" > jenkins/secrets/discord_webhook && unset w; echo
 ```
 
 Discord webhook: channel ⚙️ *Edit Channel* → *Integrations* → *Webhooks* → *New Webhook* → *Copy Webhook URL*.
-zone01 offers no access tokens and no SSH, which is why Jenkins uses this login over HTTPS
-([ADR-013](docs/DECISIONS.md#adr-013--mr-jenk-build-trigger)).
+Jenkins needs no Git login: the GitHub repository is public
+([ADR-019](docs/DECISIONS.md#adr-019--safe-zone-source-host-and-github-integration)).
 
 **5. Check the values before starting** (optional, prints no secret):
 
 ```bash
-# zone01 login: prints one line ending in refs/heads/main
-set +H; git -c credential.helper= -c "credential.helper=!f() { echo username=$(grep ^GITEA_USERNAME= jenkins/.env | cut -d= -f2); echo password=\$(cat jenkins/secrets/gitea_password); }; f" \
-  ls-remote https://platform.zone01.gr/git/gpapadopoulos/safe-zone.git refs/heads/main
+# GitHub without a login (as Jenkins does it): prints one line ending in refs/heads/main
+git -c credential.helper= ls-remote https://github.com/GiannisPap29/safe-zone.git refs/heads/main
 # Discord: prints 204 and posts a test message
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"content":"buy01 Jenkins: test"}' "$(cat jenkins/secrets/discord_webhook)"
 ```

@@ -24,7 +24,7 @@ Decisions are made one at a time and recorded here.
 | [015](#adr-015--mr-jenk-deployment-and-rollback) | mr-jenk: deployment and rollback | Accepted |
 | [016](#adr-016--mr-jenk-environments-and-build-parameters) | mr-jenk: environments and build parameters | Withdrawn |
 | [017](#adr-017--mr-jenk-frontend-test-runner-in-ci) | mr-jenk: frontend test runner in CI | Accepted |
-| [018](#adr-018--safe-zone-sonarqube-hosting-and-security) | safe-zone: SonarQube hosting and security | Proposed |
+| [018](#adr-018--safe-zone-sonarqube-hosting-and-security) | safe-zone: SonarQube hosting and security | Accepted |
 | [019](#adr-019--safe-zone-source-host-and-github-integration) | safe-zone: source host and GitHub integration | Accepted |
 | [020](#adr-020--safe-zone-analysis-in-the-pipeline-and-quality-gate) | safe-zone: analysis in the pipeline and quality gate | Proposed |
 | [021](#adr-021--safe-zone-code-review-and-approval) | safe-zone: code review and approval | Proposed |
@@ -469,7 +469,7 @@ encrypted, masked in logs and usable only through jobs that the two admins contr
 
 **Addendum (2026-12-02): source moved to GitHub** (safe-zone, [ADR-019](#adr-019--safe-zone-source-host-and-github-integration)).
 The job scans the public GitHub repository without a credential; polling every 2 minutes stays (GitHub can't reach a
-local Jenkins). The `gitea-login` credential is no longer used by the job.
+local Jenkins). The `gitea-login` credential (zone01 password) was removed from Jenkins the same day.
 
 ---
 
@@ -550,7 +550,7 @@ failing build on a failing test, JUnit report) without rewriting working tests o
 
 ## ADR-018 — safe-zone: SonarQube hosting and security
 
-**Status: Proposed (2026-11-23).** Details: [SAFE-ZONE.md § 3, § 8](SAFE-ZONE.md).
+**Status: Accepted (2026-12-02), built in phase 1.** Details: [SAFE-ZONE.md § 3, § 8, § 14](SAFE-ZONE.md).
 
 **Context.** The brief asks for SonarQube in Docker on the local machine. Community Build is free; the embedded H2
 database is for trials only. SonarQube has no configuration-as-code, and starts with `admin` / `admin`.
@@ -562,6 +562,12 @@ PostgreSQL, configured by a Web API script. C. Add SonarQube to `jenkins/docker-
 Jenkins (scanner → `sonarqube:9000`, webhook → Jenkins). An idempotent `sonarqube/setup.sh` sets the admin password
 from a git-ignored secret, *Force user authentication*, private projects, users (one admin per team member + demo
 `viewer`), the quality gate, the Jenkins webhook (with secret) and per-project analysis tokens.
+
+**Outcome (2026-12-02).** Option B as proposed: `sonarqube:26.11.0.134175-community` + `postgres:18.7-alpine`,
+compose project `safe-zone-sonarqube`. Added while building: SonarQube's defaults let every signed-in user analyse,
+create projects, change issues and review hotspots; `setup.sh` takes these four permissions away from `sonar-users`
+(admins keep them, analysis per project for `sonar-administrators`). The quality gate (ADR-020) and the Jenkins webhook
+(phase 3) are added later.
 
 ---
 

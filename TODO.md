@@ -369,6 +369,14 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - Git history checked before the first public push: no secret file ever committed, only `.env.example` placeholders.
 - Jenkins job `buy01` (`casc.yaml`) now scans the GitHub repository without a credential; README clone step updated.
   Not yet run in Jenkins (the repository on GitHub is still empty).
+- Removed the `gitea-login` credential (zone01 password) from Jenkins: casc, compose, `setup.sh`, READMEs.
+- **Phase 1 built and verified:** `sonarqube/` (SonarQube Community Build 26.11 + PostgreSQL 18.7, `setup.sh` via
+  the Web API). Found and fixed: SonarQube's default permissions let any signed-in user analyse, create projects,
+  change issues and review hotspots; project tokens need *Execute Analysis* per project. Details: SAFE-ZONE § 14.
+- **Phase 2 built and verified:** JaCoCo in the root pom (unit + integration merged: user-service 57 % → 96 % lines),
+  Vitest coverage (88.7 % lines), `frontend/sonar-project.properties`; first analysis of both projects: backend
+  3 vulnerabilities (CSRF disabled), 1 bug, 12 % duplication; frontend 7 bugs (unhandled promises). Gates "OK"
+  because the default gate checks only new code → Q4. Details: SAFE-ZONE § 15.
 
 ### Phase 0 — Decisions and prerequisites
 - [x] Q1 source host: GitHub main, zone01 for submission (ADR-019 Accepted, 2026-12-02)
@@ -376,20 +384,23 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - [x] Point the Jenkins job (`casc.yaml`) and the README clone step at GitHub (2026-12-02)
 - [ ] Team: first push of `main` to GitHub; add `aandriko` as a collaborator
 - [ ] Restart Jenkins and check that the scan finds `main` on GitHub and builds it
-- [ ] Remove the unused `gitea-login` credential (casc, compose secret, `setup.sh`, README steps 3–5)
+- [x] Removed the `gitea-login` credential: `casc.yaml`, compose secret + env, `setup.sh`, `.env.example`, both READMEs (2026-12-02)
 - [ ] Answer Q3 … Q8 ([docs/SAFE-ZONE.md § 13](docs/SAFE-ZONE.md)); ADR-018, ADR-020 … ADR-022 Accepted
 
 ### Phase 1 — SonarQube in Docker (R-SQ-01, R-SQ-02, R-SQ-08)
-- [ ] `sonarqube/`: `docker-compose.yml` (pinned Community Build + PostgreSQL, `127.0.0.1:9000`, shared network
-      with Jenkins), `.env.example`, README; secrets in git-ignored `sonarqube/secrets/`
-- [ ] `setup.sh`: admin password, force authentication, private projects, users/groups, projects, quality gate,
-      webhook with secret, analysis tokens
-- [ ] Checks: anonymous 401, `viewer` can't administer, token scoped to its project; `docker stats` memory
+- [x] `sonarqube/`: `docker-compose.yml` (`sonarqube:26.11.0.134175-community` + `postgres:18.7-alpine`,
+      `127.0.0.1:9000`, network `safe-zone-sonarqube` for Jenkins), `.env.example`, README; secrets in git-ignored
+      `sonarqube/secrets/` (2026-12-02)
+- [x] `setup.sh` (idempotent): admin password, force authentication, private projects, `sonar-users` read only,
+      team admins + `viewer`, projects, one analysis token per project. Quality gate → phase 2/3, webhook → phase 3
+- [x] Checks: anonymous 401, `viewer` 403 on settings / projects / tokens, token can't read the other project,
+      only `127.0.0.1:9000` published, data kept after `down` + `up`; memory ~2 GB (SAFE-ZONE § 14)
+- [x] Check after the first analysis: `viewer` can't change an issue (403); a token can't analyse the other project
 
 ### Phase 2 — Coverage and first analysis (R-SQ-02, R-SQ-09)
-- [ ] JaCoCo XML for unit + integration tests (backend)
-- [ ] Vitest coverage `lcov` (frontend)
-- [ ] First analysis of `safe-zone-backend` and `safe-zone-frontend`; review the findings
+- [x] JaCoCo XML for unit + integration tests (backend), merged across the two Maven runs (2026-12-02)
+- [x] Vitest coverage `lcov` (frontend): `@vitest/coverage-v8` 4.1.11, `coverageReporters` in `angular.json`
+- [x] First analysis of `safe-zone-backend` and `safe-zone-frontend` (SAFE-ZONE § 15); findings → phase 6
 
 ### Phase 3 — Jenkins (R-SQ-04, R-SQ-05, R-SQ-06)
 - [ ] SonarQube Scanner plugin (pinned) + server config in `casc.yaml`; `sonar-token` credential

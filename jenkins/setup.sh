@@ -5,7 +5,6 @@
 #   jenkins/.env                      from .env.example, with DOCKER_GID and JENKINS_AGENT_SSH_PUBKEY filled in
 #   jenkins/secrets/*_password        random passwords for the 2 admins and the developer / viewer demo accounts
 #   jenkins/secrets/agent_ssh_key     SSH key pair: controller -> agents
-#   jenkins/secrets/gitea_password    placeholder: replace with the zone01 password of GITEA_USERNAME
 #   jenkins/secrets/discord_webhook   placeholder: replace with the Discord #buy01-ci webhook URL
 #
 # Usage: ./jenkins/setup.sh   (from any directory)
@@ -24,7 +23,7 @@ for name in admin1_password admin2_password developer_password viewer_password; 
 done
 
 # --- placeholders the team replaces by hand -----------------------------------
-for name in gitea_password discord_webhook; do
+for name in discord_webhook; do
   if [ ! -e "secrets/$name" ]; then
     printf 'change-me' > "secrets/$name"
     echo "created secrets/$name (placeholder: replace it)"
@@ -74,9 +73,8 @@ fi
 cat <<'EOF'
 
 Next steps:
-  1. Edit jenkins/.env: JENKINS_ADMIN1_ID, JENKINS_ADMIN2_ID, GITEA_USERNAME.
-  2. Put the zone01 password of GITEA_USERNAME in jenkins/secrets/gitea_password
-     and the Discord webhook URL in jenkins/secrets/discord_webhook.
+  1. Edit jenkins/.env: JENKINS_ADMIN1_ID, JENKINS_ADMIN2_ID.
+  2. Put the Discord webhook URL in jenkins/secrets/discord_webhook.
   3. docker compose -f jenkins/docker-compose.yml up -d --build
   4. Open http://localhost:8090 and sign in; passwords are in jenkins/secrets/*_password.
 EOF

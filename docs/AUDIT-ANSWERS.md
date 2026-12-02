@@ -306,7 +306,7 @@ distributed builds) are out of scope (team decision); the pipeline still uses tw
 | # | Question | Answer | Evidence |
 |---|---|---|---|
 | J6 | Are permissions set to prevent unauthorized access or changes? | **Yes.** No anonymous access, no sign-up; matrix roles: 2 admins, `developer` (build/cancel), `viewer` (read only); UI only on `127.0.0.1:8090`; controller runs no builds | anonymous `/api/json` → 403, `/signup` → 404, wrong password → 401, developer/viewer `/manage/` → 403 |
-| J7 | Is sensitive data secured with Jenkins secrets or environment variables? | **Yes.** Jenkins credentials (`buy01-env` file, `discord-webhook`, `gitea-login`, `agent-ssh-key`) filled at start-up from git-ignored files mounted as Docker secrets; used only through `withCredentials`, masked in logs; nothing secret in the repo, `casc.yaml` or the `Jenkinsfile` | Credentials page shows IDs only; log line "Masking supported pattern matches of $DISCORD_WEBHOOK"; scan of the pushed repo found no secret value |
+| J7 | Is sensitive data secured with Jenkins secrets or environment variables? | **Yes.** Jenkins credentials (`buy01-env` file, `discord-webhook`, `agent-ssh-key`; the zone01 login `gitea-login` was removed on 2026-12-02 — the public GitHub repository needs no credential) filled at start-up from git-ignored files mounted as Docker secrets; used only through `withCredentials`, masked in logs; nothing secret in the repo, `casc.yaml` or the `Jenkinsfile` | Credentials page shows IDs only; log line "Masking supported pattern matches of $DISCORD_WEBHOOK"; scan of the pushed repo found no secret value |
 
 ### Code quality and standards
 

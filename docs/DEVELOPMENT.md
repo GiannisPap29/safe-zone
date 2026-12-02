@@ -151,3 +151,20 @@ What the Jenkins pipeline runs ([`Jenkinsfile`](../Jenkinsfile), [MR-JENK.md](MR
 
 Jenkins itself listens on **127.0.0.1:8090**, because 8080 is the gateway's port in `docker-compose.dev.yml`.
 Start / stop: [jenkins/README.md](../jenkins/README.md) (`docker compose -f jenkins/docker-compose.yml …`).
+
+## safe-zone — Coverage and SonarQube analysis
+
+Plan: [SAFE-ZONE.md](SAFE-ZONE.md). SonarQube runs on <http://localhost:9000> ([sonarqube/README.md](../sonarqube/README.md)).
+
+| Step | Command (directory) | Report |
+|---|---|---|
+| Backend coverage | JaCoCo runs with every Maven test run (root `pom.xml`); it **appends**, so `package` (unit) then `test -Dtest='*IntegrationTest'` without `clean` gives one report of both | `*/target/site/jacoco/jacoco.xml` (+ `index.html`) |
+| Frontend coverage | `npx ng test --watch=false --coverage` (`frontend/`; reporters `lcov` + `text-summary` in `angular.json`) | `frontend/coverage/frontend/lcov.info` (git-ignored) |
+| Backend analysis | `SONAR_TOKEN=$(cat ../sonarqube/secrets/token_safe-zone-backend) SONAR_HOST_URL=http://localhost:9000 ./mvnw -B sonar:sonar` (`ecommerce-platform/`, after the tests) | project `safe-zone-backend` |
+| Frontend analysis | `SONAR_TOKEN=$(cat ../sonarqube/secrets/token_safe-zone-frontend) docker run --rm -u "$(id -u):$(id -g)" --network safe-zone-sonarqube -e SONAR_TOKEN -e SONAR_HOST_URL=http://sonarqube:9000 -v "$PWD":/usr/src sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0` (`frontend/`, after the coverage run; settings in `frontend/sonar-project.properties`) | project `safe-zone-frontend` |
+
+The token is passed as an environment variable set from its file, never typed on the command line.
+
+**Testcontainers and `~/.docker/config.json`:** if that file is empty or not valid JSON, the Docker CLI still works but
+some integration tests fail with *"Failed to parse docker configuration file"*. Fix the file (`{}` is valid) or run
+Maven with `DOCKER_CONFIG` pointing to a folder that holds a valid `config.json`.

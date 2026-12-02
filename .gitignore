@@ -74,3 +74,10 @@ data/
 # ---- OS -------------------------------------------------------
 .DS_Store
 Thumbs.db
+
+# safe-zone: SonarQube passwords, tokens and database password (sonarqube/setup.sh)
+sonarqube/secrets/
+
+# safe-zone: SonarQube scanner work files (CLI work folder, Maven scanner's Spring model cache)
+.scannerwork/
+.sonar/

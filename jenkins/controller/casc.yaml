@@ -122,14 +122,6 @@ credentials:
               privateKeySource:
                 directEntry:
                   privateKey: "${readFile:/run/secrets/agent_ssh_key}"
-          # zone01 Gitea login for the HTTPS checkout (ADR-013). zone01 allows no access tokens and no SSH,
-          # so this is a team member's own login; the repository is private.
-          - usernamePassword:
-              scope: GLOBAL
-              id: "gitea-login"
-              username: "${GITEA_USERNAME}"
-              password: "${trim:${readFile:/run/secrets/gitea_password}}"
-              description: "zone01 Gitea login (HTTPS checkout)"
           # Discord channel webhook URL (ADR-014)
           - string:
               scope: GLOBAL

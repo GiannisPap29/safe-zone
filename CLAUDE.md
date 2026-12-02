@@ -55,7 +55,10 @@ buy-01 is a school e-commerce project: Spring Boot microservices (`ecommerce-pla
 - Plan, open questions and evidence: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md) (ADR-018 … ADR-022, **Proposed**);
   requirements R-SQ-01…12 / audit S1…S13 in [docs/REQUIREMENTS.md § 6](docs/REQUIREMENTS.md); checklist TODO.md § 9.
 - Q1 answered (2026-12-02): **GitHub is the main repository** (https://github.com/GiannisPap29/safe-zone, public);
-  zone01 receives `main` for submission. Remaining open questions: Q3 … Q8.
+  zone01 receives `main` for submission. Remaining open questions: Q3 … Q5, Q7.
+- SonarQube lives in `sonarqube/` (Docker, UI on http://localhost:9000), configured by `sonarqube/setup.sh` through the
+  Web API. Change SonarQube settings in `setup.sh`, not only in the UI. Its secrets are files in the git-ignored
+  `sonarqube/secrets/` and `sonarqube/.env`; never print or commit them.
 
 ## Local testing notes
 

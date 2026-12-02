@@ -229,11 +229,11 @@ Checklist: [TODO.md § 9](../TODO.md).
 
 ### safe-zone — Known issues found in the analysis
 
-- The brief names GitHub; the repository is on zone01 Gitea, and ADR-013 rejected GitHub (ADR-019, Q1).
+- ~~The brief names GitHub; the repository is on zone01 Gitea~~ — 2026-12-02: GitHub is the main repository (ADR-019).
 - SonarQube Community Build analyses only the main branch (no PR analysis or decoration); PRs need their own
   throw-away project keys (ADR-020).
 - No coverage reports yet (no JaCoCo, no Vitest coverage): the default gate would fail on coverage.
-- The Jenkins job (`casc.yaml`) and the README still point at the old repository `aandriko/mr-jenk.git`.
+- ~~The Jenkins job and the README point at the old repository `aandriko/mr-jenk.git`~~ — now GitHub (2026-12-02).
 - RAM is tight (SonarQube + Elasticsearch ~2 GB on top of the app and Jenkins): stop unrelated containers.
-- Branch protection on private GitHub repositories may need GitHub Pro (Student Pack) — to verify.
+- ~~Branch protection on private GitHub repositories may need GitHub Pro~~ — the repo is public.
 - Port 5432 is in use on the host: PostgreSQL for SonarQube must not be published.

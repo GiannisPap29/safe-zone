@@ -362,9 +362,22 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - Documented the plan (docs/SAFE-ZONE.md), requirements R-SQ-01…12 and audit S1…S13, proposed ADR-018 … ADR-022.
   Open questions Q1 … Q8 in docs/SAFE-ZONE.md § 13. **No code or configuration was changed.**
 
+#### 2026-12-02 — safe-zone phase 0
+
+- Q1: staying on zone01 only was considered, then dropped because the audit asks for a GitHub repository.
+  **GitHub is the main repository** (option A, ADR-019 Accepted): https://github.com/GiannisPap29/safe-zone (public).
+- Git history checked before the first public push: no secret file ever committed, only `.env.example` placeholders.
+- Jenkins job `buy01` (`casc.yaml`) now scans the GitHub repository without a credential; README clone step updated.
+  Not yet run in Jenkins (the repository on GitHub is still empty).
+
 ### Phase 0 — Decisions and prerequisites
-- [ ] Answer Q1 … Q8 ([docs/SAFE-ZONE.md § 13](docs/SAFE-ZONE.md)); ADR-018 … ADR-022 Accepted
-- [ ] Point the Jenkins job (`casc.yaml`) and the README clone steps at the safe-zone repository (per Q1)
+- [x] Q1 source host: GitHub main, zone01 for submission (ADR-019 Accepted, 2026-12-02)
+- [x] Q2 visibility: public (2026-12-02)
+- [x] Point the Jenkins job (`casc.yaml`) and the README clone step at GitHub (2026-12-02)
+- [ ] Team: first push of `main` to GitHub; add `aandriko` as a collaborator
+- [ ] Restart Jenkins and check that the scan finds `main` on GitHub and builds it
+- [ ] Remove the unused `gitea-login` credential (casc, compose secret, `setup.sh`, README steps 3–5)
+- [ ] Answer Q3 … Q8 ([docs/SAFE-ZONE.md § 13](docs/SAFE-ZONE.md)); ADR-018, ADR-020 … ADR-022 Accepted
 
 ### Phase 1 — SonarQube in Docker (R-SQ-01, R-SQ-02, R-SQ-08)
 - [ ] `sonarqube/`: `docker-compose.yml` (pinned Community Build + PostgreSQL, `127.0.0.1:9000`, shared network

@@ -1,6 +1,6 @@
 # safe-zone — SonarQube code quality for buy-01
 
-Started: 2026-11-23. **Status: analysis and plan only — nothing built yet.** Decisions to take: § 13.
+Started: 2026-11-23. **Status: phase 0 in progress** — source host decided (2026-12-02: GitHub main, ADR-019 Accepted); other decisions: § 13.
 
 safe-zone adds **SonarQube** on top of the finished buy-01 platform and its mr-jenk Jenkins pipeline: every push is
 analysed, the pipeline fails (and nothing is deployed) when the quality gate fails, code reaches `main` only through a
@@ -34,13 +34,13 @@ as mr-jenk ([MR-JENK.md](MR-JENK.md)). Whether the bonus (notifications, IDE) is
 
 | # | Finding | Impact | Proposal |
 |---|---|---|---|
-| G1 | The brief and the audit name **GitHub** (webhooks or GitHub Actions, "integrated with GitHub"); the repository is on **zone01 Gitea**. mr-jenk rejected GitHub (ADR-013 addendum) | The GitHub audit questions can't be answered with zone01 alone | Decide the source host (Q1, ADR-019) |
+| G1 | The brief and the audit name **GitHub** (webhooks or GitHub Actions, "integrated with GitHub"); the repository is on **zone01 Gitea**. mr-jenk rejected GitHub (ADR-013 addendum) | The GitHub audit questions can't be answered with zone01 alone | ✅ 2026-12-02: GitHub is the main repository (option A, ADR-019) |
 | G2 | **SonarQube Community Build analyses only the main branch**: no branch or pull-request analysis and no PR decoration (Developer Edition features). A plain analysis of another branch overwrites the main branch's results | A review gate per pull request needs a workaround | Separate throw-away project key per PR / branch (§ 4, Q3) |
 | G3 | **No coverage reports**: no JaCoCo in the poms, no Vitest coverage | SonarQube shows 0 % coverage; the default gate ("Sonar way": coverage on new code ≥ 80 %) fails every PR | JaCoCo XML (backend) + Vitest `lcov` (frontend), code change in phase 2 |
-| G4 | The Jenkins job and the README still point at the **old repository** `aandriko/mr-jenk.git` | Jenkins builds the wrong repository for safe-zone | Point `casc.yaml` and the README at the safe-zone repository (phase 0/2, depends on Q1) |
+| G4 | The Jenkins job and the README still point at the **old repository** `aandriko/mr-jenk.git` | Jenkins builds the wrong repository for safe-zone | ✅ 2026-12-02: job and README clone step point at `github.com/GiannisPap29/safe-zone` |
 | G5 | SonarQube embeds Elasticsearch: ~2 GB RAM for itself + PostgreSQL; the host had swap full on 2026-11-18 | Slow or killed containers during the demo | Stop unrelated containers (`vetrilon-*`, `freellmapi-*`); heap limits in compose; check `docker stats` in phase 1 |
 | G6 | A local SonarQube (`localhost:9000`) can't be reached by **GitHub-hosted** Actions runners, and a GitHub webhook can't reach a Jenkins behind NAT | GitHub Actions with a cloud runner can't analyse | **Self-hosted** GitHub Actions runner on this machine (outbound connection only), or Jenkins polling GitHub (§ 5) |
-| G7 | GitHub **branch protection / rulesets on private repositories** need a paid plan (Pro / Team) — *to verify*; free on public repos; the GitHub Student Developer Pack includes Pro | Required reviews may not be enforceable on a free private repo | Q2 |
+| G7 | GitHub **branch protection / rulesets on private repositories** need a paid plan (Pro / Team) — *to verify*; free on public repos; the GitHub Student Developer Pack includes Pro | Required reviews may not be enforceable on a free private repo | ✅ resolved: the GitHub repo is **public** |
 | G8 | SonarQube starts with `admin` / `admin`; analysis results are only as private as the permission settings | Security audit question | Admin password from a secret, *Force user authentication*, private projects, scoped analysis tokens (§ 8) |
 | G9 | SonarQube has no configuration-as-code (unlike JCasC) | A fresh clone wouldn't get the same quality gate, users and webhook | Idempotent `sonarqube/setup.sh` using the Web API (§ 3) |
 | G10 | Port 5432 is already used on the host | A published PostgreSQL port would clash | Don't publish PostgreSQL; only `127.0.0.1:9000` for SonarQube |
@@ -195,7 +195,7 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 
 | Phase | Content | Depends on |
 |---|---|---|
-| 0 | Answer § 13 (Q1 … Q8); ADR-018 … ADR-022 Accepted; Jenkins job and README pointed at the safe-zone repo | – |
+| 0 | 🟡 Q1, Q2 answered; job + README point at GitHub (2026-12-02). Left: Q3 … Q8, first push to GitHub, `aandriko` as collaborator, remove the unused `gitea-login` | – |
 | 1 | `sonarqube/`: SonarQube + PostgreSQL in Docker, `setup.sh` (admin password, auth, users, projects, gate, tokens, webhook); security checks | ADR-018 |
 | 2 | Coverage: JaCoCo (backend), Vitest `lcov` (frontend); first manual analysis of both projects | phase 1 |
 | 3 | Jenkins: SonarQube plugin + `casc.yaml`, *Code analysis* + *Quality gate* stages, Discord line; failure check on a test branch | phase 2 |
@@ -209,8 +209,8 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | Where does the code live: GitHub primary (A), GitHub mirror (B) or zone01 only (C)? (§ 5) | **A** — GitHub for PRs, reviews, Actions; Jenkins polls GitHub; zone01 gets `main` for submission |
-| Q2 | GitHub repository private (needs Pro via the Student Pack for branch protection, G7) or public? | **Private + Student Pack**; public is acceptable only if the school allows it (no secrets are committed) |
+| Q1 | Where does the code live: GitHub primary (A), GitHub mirror (B) or zone01 only (C)? (§ 5) | ✅ **A** (2026-12-02). C (zone01 only) was considered and dropped: the audit asks for a GitHub repository |
+| Q2 | GitHub repository private (needs Pro via the Student Pack for branch protection, G7) or public? | ✅ **Public** (2026-12-02); history checked, no secret ever committed |
 | Q3 | How to gate PRs on Community Build (G2)? | Throw-away project key per PR (§ 4); no third-party branch plugin |
 | Q4 | Quality gate thresholds — keep Sonar way's 80 % coverage on new code? | Yes, 80 % on new code; existing code isn't blocked |
 | Q5 | Analysis in Jenkins, GitHub Actions or both? | **Both:** Actions on every push/PR (GitHub check, blocks merge); Jenkins on every build (blocks deploy) |

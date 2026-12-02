@@ -25,7 +25,7 @@ Decisions are made one at a time and recorded here.
 | [016](#adr-016--mr-jenk-environments-and-build-parameters) | mr-jenk: environments and build parameters | Withdrawn |
 | [017](#adr-017--mr-jenk-frontend-test-runner-in-ci) | mr-jenk: frontend test runner in CI | Accepted |
 | [018](#adr-018--safe-zone-sonarqube-hosting-and-security) | safe-zone: SonarQube hosting and security | Proposed |
-| [019](#adr-019--safe-zone-source-host-and-github-integration) | safe-zone: source host and GitHub integration | Proposed |
+| [019](#adr-019--safe-zone-source-host-and-github-integration) | safe-zone: source host and GitHub integration | Accepted |
 | [020](#adr-020--safe-zone-analysis-in-the-pipeline-and-quality-gate) | safe-zone: analysis in the pipeline and quality gate | Proposed |
 | [021](#adr-021--safe-zone-code-review-and-approval) | safe-zone: code review and approval | Proposed |
 | [022](#adr-022--safe-zone-notifications-and-ide-bonus) | safe-zone: notifications and IDE (bonus) | Proposed |
@@ -467,6 +467,10 @@ with a team member's **zone01 login**: credential `gitea-login` (user name from 
 git-ignored `jenkins/secrets/gitea_password`). Accepted risk: Jenkins holds a personal school password, stored
 encrypted, masked in logs and usable only through jobs that the two admins control.
 
+**Addendum (2026-12-02): source moved to GitHub** (safe-zone, [ADR-019](#adr-019--safe-zone-source-host-and-github-integration)).
+The job scans the public GitHub repository without a credential; polling every 2 minutes stays (GitHub can't reach a
+local Jenkins). The `gitea-login` credential is no longer used by the job.
+
 ---
 
 ## ADR-014 — mr-jenk: notifications
@@ -563,7 +567,7 @@ from a git-ignored secret, *Force user authentication*, private projects, users 
 
 ## ADR-019 — safe-zone: source host and GitHub integration
 
-**Status: Proposed (2026-11-23).** Revisits ADR-013 (Gitea only). Details: [SAFE-ZONE.md § 5](SAFE-ZONE.md).
+**Status: Accepted (2026-12-02): option A, GitHub is the main repository.** Revisits ADR-013 (Gitea only). Details: [SAFE-ZONE.md § 5](SAFE-ZONE.md).
 
 **Context.** The safe-zone brief and audit ask explicitly for **GitHub** integration (webhooks or GitHub Actions,
 analysis on every push) and a review/approval process. The repository is on zone01 Gitea (private, no tokens, no SSH).
@@ -576,6 +580,14 @@ B. zone01 primary, GitHub mirror with Actions. C. zone01 only, Gitea branch prot
 **Proposal.** A. It answers the GitHub audit questions literally, the runner needs no public URL, and Jenkins no longer
 needs a personal zone01 password (the accepted risk of ADR-013). Open: private repo + Student Pack (branch protection
 on private repos needs Pro — to verify) or public repo.
+
+**Outcome (2026-12-02).** Option **A**. Staying on zone01 only (C) was considered first and dropped because the audit
+asks for a GitHub repository. Repository: **https://github.com/GiannisPap29/safe-zone**, **public** (branch protection
+and required reviews are free on public repos; the git history was checked: no secret was ever committed, only the
+`change-me` placeholders of `.env.example`). Work goes through pull requests on GitHub; zone01
+(`gpapadopoulos/safe-zone`) receives `main` for submission. The Jenkins job `buy01` scans the GitHub repository every
+2 minutes over HTTPS **without a credential** (public repo; plain Git, so no GitHub API rate limit). The branch source
+id `buy01-zone01-gitea` is kept so the branch jobs keep their history.
 
 ---
 

@@ -295,8 +295,8 @@ run inside the containers.
 **1. Clone**
 
 ```bash
-git clone https://platform.zone01.gr/git/aandriko/mr-jenk.git
-cd mr-jenk
+git clone https://github.com/GiannisPap29/safe-zone.git
+cd safe-zone
 ```
 
 **2. The application's secrets: `.env` at the repo root**
@@ -352,7 +352,7 @@ zone01 offers no access tokens and no SSH, which is why Jenkins uses this login 
 ```bash
 # zone01 login: prints one line ending in refs/heads/main
 set +H; git -c credential.helper= -c "credential.helper=!f() { echo username=$(grep ^GITEA_USERNAME= jenkins/.env | cut -d= -f2); echo password=\$(cat jenkins/secrets/gitea_password); }; f" \
-  ls-remote https://platform.zone01.gr/git/aandriko/mr-jenk.git refs/heads/main
+  ls-remote https://platform.zone01.gr/git/gpapadopoulos/safe-zone.git refs/heads/main
 # Discord: prints 204 and posts a test message
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"content":"buy01 Jenkins: test"}' "$(cat jenkins/secrets/discord_webhook)"
 ```

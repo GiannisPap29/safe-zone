@@ -145,18 +145,19 @@ credentials:
               description: "buy01 .env for docker compose (deploy)"
 
 # --- The pipeline job (Job DSL). Re-created from this file on every start ---
-# Multibranch: every branch of the zone01 repository gets its own pipeline from its Jenkinsfile (ADR-013).
+# Multibranch: every branch of the GitHub repository gets its own pipeline from its Jenkinsfile (ADR-013, ADR-019).
 # Note: JCasC replaces ${...} in this script, so the Groovy below doesn't use that syntax.
 jobs:
   - script: |
       multibranchPipelineJob('buy01') {
         displayName('buy01')
-        description('buy-01 e-commerce platform: build, tests (and later deploy) for every branch. Source: zone01 Gitea, scanned every 2 minutes.')
+        description('buy-01 e-commerce platform: build, tests (and later deploy) for every branch. Source: GitHub (public), scanned every 2 minutes.')
         branchSources {
           git {
+            // id kept from the zone01 source so the branch jobs keep their build history (ADR-019)
             id('buy01-zone01-gitea')
-            remote('https://platform.zone01.gr/git/aandriko/mr-jenk.git')
-            credentialsId('gitea-login')
+            // Public repository: cloned over HTTPS without a credential (plain git, no GitHub API rate limit)
+            remote('https://github.com/GiannisPap29/safe-zone.git')
           }
         }
         factory {
@@ -164,7 +165,7 @@ jobs:
             scriptPath('Jenkinsfile')
           }
         }
-        // Branch scan every 2 minutes: finds new commits and new branches (no webhook from zone01, ADR-013)
+        // Branch scan every 2 minutes: finds new commits and new branches (GitHub can't reach a local Jenkins, ADR-013)
         triggers {
           periodicFolderTrigger {
             interval('2m')

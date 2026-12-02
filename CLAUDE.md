@@ -45,7 +45,7 @@ buy-01 is a school e-commerce project: Spring Boot microservices (`ecommerce-pla
 - Jenkins lives in `jenkins/` (Docker, configured as code in `jenkins/controller/casc.yaml`); the pipeline is the root
   `Jenkinsfile`. Changes to Jenkins go into those files, not into the Jenkins UI (JCasC overwrites UI changes).
 - Jenkins' secrets are files in the git-ignored `jenkins/secrets/` and `jenkins/.env`; never print or commit them.
-- Every push to `main` on zone01 is built **and deployed** to https://localhost within ~2 minutes; try risky pipeline
+- Every push to `main` on GitHub (`GiannisPap29/safe-zone`, ADR-019) is built **and deployed** to https://localhost within ~2 minutes; try risky pipeline
   changes on another branch (built and tested, never deployed) or with Jenkins *Replay*.
 - Before pushing a `Jenkinsfile` change, validate it with Jenkins' linter
   (`POST /pipeline-model-converter/validate`, command in [jenkins/README.md](jenkins/README.md)).
@@ -54,7 +54,8 @@ buy-01 is a school e-commerce project: Spring Boot microservices (`ecommerce-pla
 
 - Plan, open questions and evidence: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md) (ADR-018 … ADR-022, **Proposed**);
   requirements R-SQ-01…12 / audit S1…S13 in [docs/REQUIREMENTS.md § 6](docs/REQUIREMENTS.md); checklist TODO.md § 9.
-- Nothing is built until the open questions (Q1 … Q8) are answered; Q1 (GitHub vs zone01) decides phases 4–5.
+- Q1 answered (2026-12-02): **GitHub is the main repository** (https://github.com/GiannisPap29/safe-zone, public);
+  zone01 receives `main` for submission. Remaining open questions: Q3 … Q8.
 
 ## Local testing notes
 

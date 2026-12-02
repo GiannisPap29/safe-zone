@@ -29,7 +29,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
             duration: 5000,
             panelClass: 'snackbar-error',
           });
-          router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
+          void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
         } else if (error.status === 403) {
           snackBar.open("You don't have permission to do that.", undefined, {
             duration: 5000,

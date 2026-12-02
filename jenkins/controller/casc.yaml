@@ -4,7 +4,7 @@
 # User names come from jenkins/.env (not secret).
 
 jenkins:
-  systemMessage: "buy01 · mr-jenk CI/CD. Builds run on the agents; the controller has no executors."
+  systemMessage: "buy01 · mr-jenk CI/CD + safe-zone SonarQube analysis. Builds run on the agents; the controller has no executors."
   # Builds never run on the controller (security + keeps it responsive)
   numExecutors: 0
   mode: EXCLUSIVE
@@ -107,6 +107,14 @@ security:
 unclassified:
   location:
     url: "http://localhost:8090/"
+  # SonarQube server for withSonarQubeEnv (safe-zone, ADR-020). Reached over the Docker network safe-zone-sonarqube.
+  # Default token: jenkins-ci (branch analyses); main overrides it with each project's own analysis token.
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: "sonarqube"
+        serverUrl: "http://sonarqube:9000"
+        credentialsId: "sonar-token-ci"
 
 # --- Credentials (Manage Jenkins -> Credentials). Values come from /run/secrets, never from this file ---
 credentials:
@@ -135,6 +143,23 @@ credentials:
               fileName: ".env"
               secretBytes: "${readFileBase64:/run/secrets/buy01_env}"
               description: "buy01 .env for docker compose (deploy)"
+          # SonarQube tokens (safe-zone, ADR-020), created by sonarqube/setup.sh. Each project analysis token can only
+          # analyse its own project (main builds); jenkins-ci's token analyses and creates the per-branch projects.
+          - string:
+              scope: GLOBAL
+              id: "sonar-token-safe-zone-backend"
+              secret: "${trim:${readFile:/run/secrets/sonar_token_backend}}"
+              description: "SonarQube analysis token: safe-zone-backend (main)"
+          - string:
+              scope: GLOBAL
+              id: "sonar-token-safe-zone-frontend"
+              secret: "${trim:${readFile:/run/secrets/sonar_token_frontend}}"
+              description: "SonarQube analysis token: safe-zone-frontend (main)"
+          - string:
+              scope: GLOBAL
+              id: "sonar-token-ci"
+              secret: "${trim:${readFile:/run/secrets/sonar_token_ci}}"
+              description: "SonarQube token of jenkins-ci: per-branch projects"
 
 # --- The pipeline job (Job DSL). Re-created from this file on every start ---
 # Multibranch: every branch of the GitHub repository gets its own pipeline from its Jenkinsfile (ADR-013, ADR-019).
@@ -143,7 +168,7 @@ jobs:
   - script: |
       multibranchPipelineJob('buy01') {
         displayName('buy01')
-        description('buy-01 e-commerce platform: build, tests (and later deploy) for every branch. Source: GitHub (public), scanned every 2 minutes.')
+        description('buy-01 e-commerce platform: build, tests and SonarQube analysis for every branch; deploy from main. Source: GitHub (public), scanned every 2 minutes.')
         branchSources {
           git {
             // id kept from the zone01 source so the branch jobs keep their build history (ADR-019)

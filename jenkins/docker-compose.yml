@@ -30,6 +30,9 @@ services:
       - agent_ssh_key
       - discord_webhook
       - buy01_env
+      - sonar_token_backend
+      - sonar_token_frontend
+      - sonar_token_ci
     volumes:
       - jenkins_home:/var/jenkins_home
     healthcheck:
@@ -61,6 +64,10 @@ services:
       - agent_backend_m2:/home/jenkins/.m2
       # SSH host keys (created once by the image's setup-sshd): kept across down/up so Jenkins keeps trusting them
       - agent_backend_ssh:/etc/ssh
+    networks:
+      - default
+      # Reaches SonarQube at http://sonarqube:9000 (safe-zone)
+      - sonarqube
 
   # Angular tests and build (Node 24.15.0)
   agent-frontend:
@@ -75,6 +82,10 @@ services:
       - agent_frontend_npm:/home/jenkins/.npm
       # SSH host keys (created once by the image's setup-sshd): kept across down/up so Jenkins keeps trusting them
       - agent_frontend_ssh:/etc/ssh
+    networks:
+      - default
+      # Reaches SonarQube at http://sonarqube:9000 (safe-zone)
+      - sonarqube
 
 secrets:
   admin1_password:
@@ -92,6 +103,13 @@ secrets:
   # The application's .env at the repo root (same file docker compose uses for the app)
   buy01_env:
     file: ../.env
+  # SonarQube tokens, created by sonarqube/setup.sh (safe-zone, ADR-020): run it before starting Jenkins
+  sonar_token_backend:
+    file: ../sonarqube/secrets/token_safe-zone-backend
+  sonar_token_frontend:
+    file: ../sonarqube/secrets/token_safe-zone-frontend
+  sonar_token_ci:
+    file: ../sonarqube/secrets/token_jenkins_ci
 
 volumes:
   jenkins_home:
@@ -101,3 +119,10 @@ volumes:
   agent_frontend_workspace:
   agent_frontend_npm:
   agent_frontend_ssh:
+
+networks:
+  default:
+  # Created by sonarqube/docker-compose.yml: start SonarQube (./sonarqube/setup.sh) before Jenkins
+  sonarqube:
+    name: safe-zone-sonarqube
+    external: true

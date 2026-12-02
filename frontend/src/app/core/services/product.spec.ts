@@ -19,8 +19,11 @@ describe('ProductService', () => {
   afterEach(() => http.verify());
 
   it('lists one seller’s products with ?userId=', () => {
-    service.getProductsOf('s1').subscribe();
-    http.expectOne('/api/products?userId=s1').flush([]);
+    const lamp = { id: 'p1', ...body, userId: 's1', imageUrls: [] };
+    let products: unknown;
+    service.getProductsOf('s1').subscribe((result) => (products = result));
+    http.expectOne('/api/products?userId=s1').flush([lamp]);
+    expect(products).toEqual([lamp]);
   });
 
   it('creates, updates and deletes with POST, PUT and DELETE', () => {

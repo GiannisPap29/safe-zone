@@ -59,6 +59,8 @@ buy-01 is a school e-commerce project: Spring Boot microservices (`ecommerce-pla
 - SonarQube lives in `sonarqube/` (Docker, UI on http://localhost:9000), configured by `sonarqube/setup.sh` through the
   Web API. Change SonarQube settings in `setup.sh`, not only in the UI. Its secrets are files in the git-ignored
   `sonarqube/secrets/` and `sonarqube/.env`; never print or commit them.
+- Start SonarQube before Jenkins: the Jenkins agents join SonarQube's Docker network, and Jenkins reads the SonarQube
+  tokens from `sonarqube/secrets/`. Every branch build runs *Code analysis*; a red quality gate fails the build.
 
 ## Local testing notes
 

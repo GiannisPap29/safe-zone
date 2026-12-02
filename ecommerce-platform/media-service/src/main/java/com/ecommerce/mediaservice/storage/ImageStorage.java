@@ -14,6 +14,9 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
+import java.util.Arrays;
+import java.util.Objects;
+
 // Stores image files in the bucket. Storage errors become 503 (ServiceUnavailableException).
 @Component
 public class ImageStorage {
@@ -64,6 +67,26 @@ public class ImageStorage {
         }
     }
 
+    // A record compares arrays by reference, so equals/hashCode/toString are written for the array's content
+    // (toString prints only the size, never the image bytes).
     public record StoredImage(byte[] content, String contentType) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof StoredImage image
+                    && Arrays.equals(content, image.content)
+                    && Objects.equals(contentType, image.contentType);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Arrays.hashCode(content) + Objects.hashCode(contentType);
+        }
+
+        @Override
+        public String toString() {
+            return "StoredImage[content=" + (content == null ? "null" : content.length + " bytes")
+                    + ", contentType=" + contentType + "]";
+        }
     }
 }

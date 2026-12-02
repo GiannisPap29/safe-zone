@@ -7,7 +7,8 @@ import jakarta.validation.constraints.Size;
 public class UpdateProfileRequest {
 
     @Size(max = 100)
-    @Pattern(regexp = ".*\\S.*", message = "must not be blank")
+    // At least one non-blank character. Possessive "*+" doesn't backtrack, so the check is linear in the length.
+    @Pattern(regexp = "\\s*+\\S.*", message = "must not be blank")
     private String name;
 
     // Only image URLs served by Media Service are accepted (see docs/DATA-MODEL.md, avatar flow).

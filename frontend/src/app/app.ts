@@ -28,6 +28,6 @@ export class App {
   protected signOut(): void {
     this.auth.logout();
     this.snackBar.open('You have signed out.', undefined, { duration: 3000 });
-    this.router.navigateByUrl('/');
+    void this.router.navigateByUrl('/');
   }
 }

@@ -222,6 +222,12 @@ Checklist: [TODO.md § 9](../TODO.md).
 - ✅ Phase 2 (2026-12-02): JaCoCo (backend, unit + integration merged) and Vitest coverage (frontend); first analysis:
   backend 1 bug, 3 vulnerabilities (CSRF), 12 % duplication; frontend 7 bugs (unhandled promises). Both gates "OK"
   because the default gate checks only new code (Q4).
+- ✅ Phase 6 (2026-12-02, before phase 3): all 14 findings fixed or reviewed — CSRF kept (stateless JWT API) with a
+  reviewed exception in the pom; record array equality, linear regexes, ignored navigation promises, a test
+  assertion, an input label; 7 new backend tests. Both projects: 0 bugs, 0 vulnerabilities, 0 code smells, ratings A.
+- 🟡 Phase 3 (2026-12-02): gate `safe-zone` (default); *Code analysis* stage (backend ∥ frontend) with
+  `sonar.qualitygate.wait`; per-branch projects by the technical user `jenkins-ci`, cleaned up by `main` builds;
+  Jenkins plugin `sonar` 2.19.1, 3 token credentials, agents on the SonarQube network. A planted bug fails the gate.
 
 ### safe-zone — Status
 
@@ -229,10 +235,10 @@ Checklist: [TODO.md § 9](../TODO.md).
 |---|---|
 | SonarQube in Docker, configured, secured | ✅ phase 1 (2026-12-02) |
 | Coverage reports (JaCoCo, Vitest lcov) | ✅ phase 2: backend 86 %, frontend 90 % (2026-12-02) |
-| Analysis + quality gate in Jenkins (fails the build) | ❌ phase 3 |
+| Analysis + quality gate in Jenkins (fails the build) | 🟡 phase 3 built and checked piece by piece (2026-12-02); real run after the push |
 | GitHub integration (analysis on every push) | ❌ phase 4, needs Q1 |
 | Review and approval process | ❌ phase 5 |
-| Issues fixed and committed | ❌ phase 6 |
+| Issues fixed and committed | ✅ phase 6: 0 issues in both projects (2026-12-02) |
 | Bonus: notifications, IDE | ❌ phase 7, needs Q7 |
 
 ### safe-zone — Known issues found in the analysis
@@ -241,9 +247,12 @@ Checklist: [TODO.md § 9](../TODO.md).
 - SonarQube Community Build analyses only the main branch (no PR analysis or decoration); PRs need their own
   throw-away project keys (ADR-020).
 - ~~No coverage reports yet~~ — JaCoCo and Vitest coverage added (phase 2).
-- The default quality gate checks only new code, so the first analysis passes despite 3 vulnerabilities and 8 bugs (Q4).
+- The default quality gate checks only new code, so the first analysis passed despite 3 vulnerabilities and 8 bugs → custom `safe-zone` gate in phase 3 (Q4 agreed).
+- Backend duplication 11.8 % is by design (no shared code between services, ADR-003/ADR-004); the gate checks duplication on new code only.
 - gateway and discovery have no tests: their code counts as uncovered.
 - An empty `~/.docker/config.json` breaks Testcontainers locally (see DEVELOPMENT.md).
+- Jenkins needs SonarQube's Docker network: start SonarQube (`./sonarqube/setup.sh`) **before** Jenkins.
+- `java` is not on `agent-frontend`'s PATH (only `JAVA_HOME`); the frontend analysis adds it.
 - ~~The Jenkins job and the README point at the old repository `aandriko/mr-jenk.git`~~ — now GitHub (2026-12-02).
 - RAM is tight (SonarQube + Elasticsearch ~2 GB on top of the app and Jenkins): stop unrelated containers.
 - ~~Branch protection on private GitHub repositories may need GitHub Pro~~ — the repo is public.

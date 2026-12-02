@@ -31,7 +31,10 @@ docker compose -f sonarqube/docker-compose.yml up -d --wait
 docker compose -f sonarqube/docker-compose.yml down -v   # also deletes users, projects and analyses
 ```
 
-After `down -v` run `./sonarqube/setup.sh` again, and delete `secrets/token_*` first so new tokens are created.
+After `down -v` run `./sonarqube/setup.sh` again, and delete `secrets/token_*` first so new tokens are created; then
+restart Jenkins so it reads them (`docker compose -f jenkins/docker-compose.yml up -d --force-recreate jenkins`).
+
+Start SonarQube **before Jenkins**: Jenkins' agents join the network `safe-zone-sonarqube`.
 
 ## What `setup.sh` configures
 
@@ -44,7 +47,9 @@ After `down -v` run `./sonarqube/setup.sh` again, and delete `secrets/token_*` f
 | Default permission template | `sonar-users`: *Browse*, *See source code* only; `issueadmin` and `securityhotspotadmin` moved to `sonar-administrators` | changing an issue's status or marking a hotspot safe changes the results: admins only |
 | Users | the two team admins (group `sonar-administrators`) and the demo `viewer` (read only) | one account per person, like Jenkins |
 | Projects | `safe-zone-backend`, `safe-zone-frontend` (main branch `main`), *Execute Analysis* for `sonar-administrators` | backend (Maven scanner) and frontend (CLI scanner) are analysed separately |
-| Tokens | one **project analysis token** per project, owned by `admin` | a token can only analyse its own project (Jenkins, phase 3) |
+| Tokens | one **project analysis token** per project, owned by `admin` | a token can only analyse its own project (Jenkins, `main` builds) |
+| Quality gate | **`safe-zone`**, the default: all code — no reliability or security issue, all hotspots reviewed; new code — the Sonar way conditions | the pipeline fails when SonarQube finds a bug or vulnerability ([SAFE-ZONE § 17](../docs/SAFE-ZONE.md)) |
+| `jenkins-ci` | technical user: global *Execute Analysis* + *Create Projects* only; the permission template makes a project's creator its admin | Jenkins analyses other branches into `…-branch-<name>` projects and deletes them when the branch is gone |
 
 ## Secrets (`sonarqube/secrets/`, git-ignored)
 
@@ -54,6 +59,7 @@ After `down -v` run `./sonarqube/setup.sh` again, and delete `secrets/token_*` f
 | `admin_password` | built-in `admin` (setup only) |
 | `admin1_password`, `admin2_password` | the team admins |
 | `viewer_password` | the demo `viewer` |
-| `token_safe-zone-backend`, `token_safe-zone-frontend` | analysis tokens (Jenkins credentials in phase 3) |
+| `token_safe-zone-backend`, `token_safe-zone-frontend` | analysis tokens: Jenkins credentials `sonar-token-safe-zone-*` (`main`) |
+| `jenkins_ci_password`, `token_jenkins_ci` | technical user `jenkins-ci` (the password is never used to sign in); Jenkins credential `sonar-token-ci` (branches) |
 
 `setup.sh` passes logins to `curl` on stdin, so no password appears in the process list or the output.

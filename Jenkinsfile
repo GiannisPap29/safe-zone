@@ -1,7 +1,9 @@
-// mr-jenk — CI/CD pipeline for buy-01 (docs/MR-JENK.md, ADR-012 … ADR-017).
+// mr-jenk — CI/CD pipeline for buy-01 (docs/MR-JENK.md, ADR-012 … ADR-017); safe-zone code analysis
+// (docs/SAFE-ZONE.md, ADR-018 … ADR-020).
 //
 // Multibranch job "buy01" (jenkins/controller/casc.yaml): every branch runs this file.
 //   every branch : build + unit tests (backend ∥ frontend) -> integration tests
+//                  -> SonarQube analysis (backend ∥ frontend); a failed quality gate fails the build
 //   main only    : Docker images :<build> -> deploy -> smoke test -> promote to :stable
 //                  a failed deploy or smoke test redeploys the last :stable images (rollback, ADR-015)
 //   always       : Discord message to #buy01-ci with the result (ADR-014)
@@ -9,6 +11,7 @@
 // Agents (jenkins/docker-compose.yml):
 //   maven / docker / deploy -> agent-backend  (JDK 21, Docker CLI + the host's Docker engine)
 //   node                    -> agent-frontend (Node.js 24.15.0)
+// Both agents reach SonarQube at http://sonarqube:9000 (Docker network safe-zone-sonarqube).
 //
 // Any failing command fails its stage; the stages after it are skipped and the build is marked FAILED.
 
@@ -65,8 +68,9 @@ pipeline {
                         dir('frontend') {
                             sh 'node --version && npm --version'
                             sh 'npm ci --no-audit --no-fund'
-                            // Vitest (ADR-017): JUnit XML for Jenkins + the normal console output
-                            sh 'npx ng test --watch=false --reporters=junit --reporters=default --output-file=test-results/junit.xml'
+                            // Vitest (ADR-017): JUnit XML for Jenkins + the normal console output; lcov coverage for
+                            // SonarQube (coverage/frontend/lcov.info, read by the Frontend analysis stage)
+                            sh 'npx ng test --watch=false --coverage --reporters=junit --reporters=default --output-file=test-results/junit.xml'
                             sh 'npx ng build'
                         }
                     }
@@ -91,6 +95,50 @@ pipeline {
                 // Only the integration reports: the unit ones were published by the Backend stage
                 always { recordTests('ecommerce-platform/*/target/surefire-reports/TEST-*IntegrationTest.xml') }
                 failure { markFailed() }
+            }
+        }
+
+        // ---------------- every branch: code quality (safe-zone) ----------------
+
+        // SonarQube analysis on the agents that ran the tests: their workspaces still hold the compiled classes and the
+        // coverage reports (JaCoCo from both backend test stages, lcov from the Frontend stage). Each scanner waits for
+        // the quality gate "safe-zone" and fails its stage when it is red, so nothing is deployed (ADR-020).
+        stage('Code analysis') {
+            parallel {
+                stage('Backend analysis') {
+                    agent { label 'maven' }
+                    steps {
+                        checkoutCode()
+                        dir('ecommerce-platform') {
+                            sonarAnalysis('safe-zone-backend', './mvnw -B -ntp sonar:sonar')
+                        }
+                        script {
+                            if (env.BRANCH_NAME == 'main') {
+                                cleanupBranchProjects()
+                            }
+                        }
+                    }
+                    post {
+                        failure { markFailed() }
+                    }
+                }
+
+                stage('Frontend analysis') {
+                    agent { label 'node' }
+                    steps {
+                        checkoutCode()
+                        dir('frontend') {
+                            // Official npm scanner; reads frontend/sonar-project.properties. It runs on the agent's
+                            // JDK 21 instead of downloading a JRE from SonarQube (SonarSource advises turning JRE
+                            // provisioning off for now); java isn't on the agent's PATH, so it's added from JAVA_HOME.
+                            sonarAnalysis('safe-zone-frontend',
+                                    'PATH="$JAVA_HOME/bin:$PATH" npx --yes @sonar/scan@5.1.0 -Dsonar.scanner.skipJreProvisioning=true')
+                        }
+                    }
+                    post {
+                        failure { markFailed() }
+                    }
+                }
             }
         }
 
@@ -289,6 +337,56 @@ def rollback() {
         echo "ROLLBACK: deployment of #${env.BUILD_NUMBER} failed and there is no stable build yet: stopping it (volumes kept)"
         compose('down')
         currentBuild.description = "deploy #${env.BUILD_NUMBER} failed, stopped (no stable build yet)"
+    }
+}
+
+// ---------------- code analysis helpers (safe-zone, ADR-020) ----------------
+
+// Runs a SonarQube scanner and waits for the quality gate (sonar.qualitygate.wait): a red gate makes the scanner exit
+// non-zero, which fails the stage. SonarQube Community Build keeps one branch per project, so:
+//   main         -> the project itself (safe-zone-backend / -frontend), with that project's analysis token
+//   other branch -> its own project "<project>-branch-<branch>", created on the first analysis by the technical user
+//                   jenkins-ci (token sonar-token-ci) and deleted by cleanupBranchProjects() once the branch is gone
+def sonarAnalysis(String project, String scanner) {
+    def onMain = env.BRANCH_NAME == 'main'
+    def key = onMain ? project : "${project}-branch-${env.BRANCH_NAME.replaceAll('[^A-Za-z0-9_.-]', '-')}"
+    def credential = onMain ? "sonar-token-${project}" : 'sonar-token-ci'
+    // The key reaches the shell as an environment variable (never pasted into the command), the token too
+    withSonarQubeEnv(installationName: 'sonarqube', credentialsId: credential) {
+        withEnv(["SONAR_PROJECT_KEY=${key}"]) {
+            sh """
+                SONAR_TOKEN="\$SONAR_AUTH_TOKEN" ${scanner} \\
+                  -Dsonar.projectKey="\$SONAR_PROJECT_KEY" -Dsonar.projectName="\$SONAR_PROJECT_KEY" \\
+                  -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300
+            """
+        }
+    }
+    echo "SonarQube: quality gate passed for ${key} (http://localhost:9000/dashboard?id=${key})"
+}
+
+// main only: deletes the per-branch SonarQube projects whose branch no longer exists on GitHub. jenkins-ci
+// administers only the projects it created, so it can't touch the main projects. Never fails the build.
+def cleanupBranchProjects() {
+    try {
+        withSonarQubeEnv(installationName: 'sonarqube', credentialsId: 'sonar-token-ci') {
+            sh '''
+                sonar() { printf 'user = "%s:"\\n' "$SONAR_AUTH_TOKEN" | curl -sSf -K - "$@"; }
+                branches=$(git ls-remote --heads origin | sed 's#.*refs/heads/##; s/[^A-Za-z0-9_.-]/-/g')
+                projects=$(sonar "$SONAR_HOST_URL/api/components/search?qualifiers=TRK&q=-branch-&ps=500" \\
+                  | grep -o '"key":"safe-zone-[a-z]*-branch-[^"]*"' | cut -d'"' -f4 || true)
+                for key in $projects; do
+                  branch=${key#safe-zone-*-branch-}
+                  if printf '%s\\n' "$branches" | grep -qxF "$branch"; then
+                    echo "SonarQube: keeping $key (branch $branch still exists)"
+                  else
+                    sonar -X POST "$SONAR_HOST_URL/api/projects/delete" -d "project=$key" \\
+                      && echo "SonarQube: deleted $key (branch $branch is gone)"
+                  fi
+                done
+            '''
+        }
+    } catch (e) {
+        echo "SonarQube branch clean-up failed (the build result is unchanged): ${e.message}"
     }
 }
 

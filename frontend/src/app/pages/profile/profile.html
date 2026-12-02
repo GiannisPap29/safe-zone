@@ -37,6 +37,8 @@
             <input
               #avatarInput
               type="file"
+              aria-labelledby="avatar-title"
+              aria-describedby="avatar-help"
               [accept]="acceptedImageTypes"
               (change)="onAvatarChosen($event)"
               hidden

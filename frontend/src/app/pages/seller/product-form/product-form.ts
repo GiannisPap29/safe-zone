@@ -113,14 +113,14 @@ export class ProductForm {
             duration: 3000,
             panelClass: 'snackbar-success',
           });
-          this.router.navigateByUrl('/seller/products');
+          void this.router.navigateByUrl('/seller/products');
         } else {
           // A new product goes to its edit page, where its images are added
           this.snackBar.open('Product created. Now add its images.', undefined, {
             duration: 4000,
             panelClass: 'snackbar-success',
           });
-          this.router.navigate(['/seller/products', product.id, 'edit']);
+          void this.router.navigate(['/seller/products', product.id, 'edit']);
         }
       },
       error: (error: unknown) => {

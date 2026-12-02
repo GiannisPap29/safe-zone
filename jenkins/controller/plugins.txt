@@ -32,3 +32,6 @@ ws-cleanup:0.49
 
 # Notifications (ADR-014)
 discord-notifier:281.v41a_01a_c2e7dc
+
+# SonarQube: withSonarQubeEnv (server URL + token), analysis link on the build page (safe-zone, ADR-020)
+sonar:2.19.1

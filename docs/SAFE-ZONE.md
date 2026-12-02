@@ -1,6 +1,6 @@
 # safe-zone — SonarQube code quality for buy-01
 
-Started: 2026-11-23. **Status (2026-12-02):** GitHub is the main repository (ADR-019); **phases 1–2 done** — SonarQube runs in Docker, secured and configured by `setup.sh` (§ 14); coverage reports and the first analysis of both projects (§ 15). Open decisions: § 13.
+Started: 2026-11-23. **Status (2026-12-02):** GitHub is the main repository (ADR-019); **phases 1–2 done** — SonarQube runs in Docker, secured and configured by `setup.sh` (§ 14); coverage reports and the first analysis of both projects (§ 15); **phase 6** — every finding fixed or reviewed, both projects at 0 issues (§ 16); **phase 3 built** — Code analysis + quality gate in Jenkins, checked piece by piece; the first real run needs the push (§ 17). Open decisions: § 13.
 
 safe-zone adds **SonarQube** on top of the finished buy-01 platform and its mr-jenk Jenkins pipeline: every push is
 analysed, the pipeline fails (and nothing is deployed) when the quality gate fails, code reaches `main` only through a
@@ -198,10 +198,10 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 | 0 | 🟡 Q1, Q2 answered; job + README point at GitHub (2026-12-02). Left: Q3 … Q8, first push to GitHub, `aandriko` as collaborator. `gitea-login` removed | – |
 | 1 | ✅ `sonarqube/`: SonarQube + PostgreSQL in Docker, `setup.sh` (admin password, auth, users, permissions, projects, tokens); security checks (§ 14, 2026-12-02). Quality gate → phase 2/3 (ADR-020), webhook → phase 3 | ADR-018 ✅ |
 | 2 | ✅ Coverage: JaCoCo (backend), Vitest `lcov` (frontend); first manual analysis of both projects (§ 15, 2026-12-02) | phase 1 ✅ |
-| 3 | Jenkins: SonarQube plugin + `casc.yaml`, *Code analysis* + *Quality gate* stages, Discord line; failure check on a test branch | phase 2 |
+| 3 | 🟡 Jenkins: SonarQube plugin + `casc.yaml`, *Code analysis* stage with the gate (§ 17, built 2026-12-02); real run + failure check on a test branch after the push | phase 2 ✅ |
 | 4 | GitHub: repository / remotes per Q1, self-hosted runner, Actions workflow, PR analysis keys, nightly run | Q1, phase 2 |
 | 5 | Review process: branch protection, `CODEOWNERS`, PR template; demo PR blocked → approved | phase 4 |
-| 6 | Fix the issues found (PRs), document accepted / false-positive ones | phase 3 |
+| 6 | ✅ Fix the issues found, document the reviewed exceptions (§ 16, 2026-12-02 — done before phase 3, team decision) | phase 2 ✅ |
 | 7 | Bonus (if Q7 = yes): email notifications, SonarQube for IDE | phase 1 |
 | 8 | Audit: README set-up from a fresh clone, AUDIT-ANSWERS (S1 … S13), dry run | all |
 
@@ -211,8 +211,8 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 |---|---|---|
 | Q1 | Where does the code live: GitHub primary (A), GitHub mirror (B) or zone01 only (C)? (§ 5) | ✅ **A** (2026-12-02). C (zone01 only) was considered and dropped: the audit asks for a GitHub repository |
 | Q2 | GitHub repository private (needs Pro via the Student Pack for branch protection, G7) or public? | ✅ **Public** (2026-12-02); history checked, no secret ever committed |
-| Q3 | How to gate PRs on Community Build (G2)? | Throw-away project key per PR (§ 4); no third-party branch plugin |
-| Q4 | Quality gate thresholds — keep Sonar way's 80 % coverage on new code? | Yes, 80 % on new code; existing code isn't blocked |
+| Q3 | How to gate PRs on Community Build (G2)? | ✅ (2026-12-02) one throw-away project per non-`main` branch (`…-branch-<name>`), deleted by `main` builds once the branch is gone; no third-party plugin (§ 17) |
+| Q4 | Quality gate thresholds — keep Sonar way's 80 % coverage on new code? | ✅ (2026-12-02) Custom gate `safe-zone`: **all code** — no bugs, no vulnerabilities, hotspots 100 % reviewed; **new code** — Sonar way (coverage ≥ 80 %, duplication ≤ 3 %, ratings A). Findings fixed first (phase 6), then the gate in Jenkins (phase 3) |
 | Q5 | Analysis in Jenkins, GitHub Actions or both? | **Both:** Actions on every push/PR (GitHub check, blocks merge); Jenkins on every build (blocks deploy) |
 | Q6 | SonarQube accounts? | ✅ One admin per team member + demo `viewer` (2026-12-02, phase 1) |
 | Q7 | Bonus in scope (notifications, IDE)? mr-jenk skipped its bonus | Yes for this one: both are small (Discord line + SonarQube for IDE); email optional |
@@ -328,3 +328,95 @@ findings themselves are triaged and fixed in phase 6; the CSRF ones are probably
 **Found:** `~/.docker/config.json` on this machine is empty (one newline). The Docker CLI accepts it, but Testcontainers
 can't parse it and one integration test class failed. Not a project problem (the Jenkins agent has its own home);
 the run above used `DOCKER_CONFIG` pointing to a folder with `{}`. Documented in DEVELOPMENT.md.
+
+## 16. safe-zone — Phase 6: the first findings fixed (2026-12-02)
+
+Done before phase 3 (team decision 2026-12-02), so that `main` passes the stricter `safe-zone` gate (Q4) as soon as
+Jenkins enforces it.
+
+| Finding (§ 15) | Decision | Change |
+|---|---|---|
+| 3 × `java:S4502` CSRF disabled (user-, product-, media-service `SecurityConfig`) | **Safe, kept.** The APIs are stateless (`SessionCreationPolicy.STATELESS`) and authenticate only with a JWT in the `Authorization` header; the frontend keeps the token in `localStorage`, no cookie is used. Browsers never attach that header to a cross-site request, so a forged request has no credentials. Turning CSRF on would only break the API | Comment in each `SecurityConfig`; reviewed exception in the root `pom.xml` (`sonar.issue.ignore.multicriteria`): rule `java:S4502` in `**/config/SecurityConfig.java` only. Kept in the repo (not only in SonarQube's database), so every project key and every branch sees it |
+| `java:S6218` record `StoredImage(byte[] content, …)` compared arrays by reference | Fixed | `equals` / `hashCode` on the array content, `toString` prints only the size (never image bytes); `StoredImageTest` (3 tests) |
+| `java:S8786` `@Pattern(".*\\S.*")` on the profile name: backtracking | Fixed | possessive `\\s*+\\S.*` (linear). There was no test for this rule: `UpdateProfileRequestTest` (4 tests: valid names, empty / blank names, optional, 50 000 spaces rejected in < 1 s). Difference: a name starting with a line break is now accepted; the service trims names anyway |
+| 6 × `typescript:S9383` router navigation promises ignored | Fixed | `void this.router.navigate…(…)`: the result is deliberately unused (`app.ts`, `auth.interceptor.ts`, `login.ts`, `register.ts`, `product-form.ts` × 2) |
+| `typescript:S2699` test without assertion (`product.spec.ts`) | Fixed | the test now also checks the returned product list |
+| `typescript:S8786` `/=+$/` in the test JWT helper | Fixed | `/=/g`: base64 has `=` only as trailing padding, so the result is the same |
+| `Web:InputWithoutLabelCheck` hidden avatar file input (`profile.html`) | Fixed | `aria-labelledby="avatar-title"` (the "Profile photo" heading) and `aria-describedby="avatar-help"` |
+| Backend duplication 12 % | **Kept by design** | The repeated classes (`ErrorResponse`, `JsonAuthErrorHandler`, `SecurityConfig`, exception handlers, model/DTO shapes) are per service on purpose: no shared code between services (ADR-003 removed `common-security`; R-CQ-02, ADR-004). The `safe-zone` gate limits duplication on **new** code (≤ 3 %), so new copies are still caught |
+
+**Checked (2026-12-02):** `format.sh` run; backend 93 unit + 43 integration tests, frontend 59 tests + production
+build — all pass. Re-analysis of both projects:
+
+| Project | Bugs | Vulnerabilities | Hotspots | Code smells | Ratings | Coverage | Duplication |
+|---|---|---|---|---|---|---|---|
+| `safe-zone-backend` | 0 | 0 | 0 | 0 | A / A / A / A | 86.6 % | 11.8 % (by design) |
+| `safe-zone-frontend` | 0 | 0 | 0 | 0 | A / A / A / A | 90.3 % | 1.0 % |
+
+The fixes reach GitHub with the team's next commit and push (R-SQ-10: "addressed and committed").
+
+## 17. safe-zone — Phase 3: analysis and quality gate in Jenkins (2026-12-02)
+
+Decisions taken: **Q4** (2026-12-02) custom gate, findings fixed first (§ 16); **Q3** (2026-12-02) one throw-away
+SonarQube project per non-`main` branch, no third-party branch plugin.
+
+**Quality gate `safe-zone`** (created by `sonarqube/setup.sh`, the default for every project):
+
+| Scope | Condition (fails when) |
+|---|---|
+| All code | reliability issues > 0 · security issues > 0 · security hotspots reviewed < 100 % |
+| New code (Sonar way) | new issues > 0 · coverage < 80 % · duplicated lines > 3 % · hotspots reviewed < 100 % |
+
+Metric names are the MQR-mode ones of Community Build 26 (`software_quality_reliability_issues`,
+`software_quality_security_issues`); a new gate already contains the four Sonar way conditions.
+
+**Pipeline** (`Jenkinsfile`): new stage **Code analysis** after *Integration tests*, before *Docker images*, on every
+branch:
+
+| Parallel stage | Agent | Scanner | Coverage it reads |
+|---|---|---|---|
+| Backend analysis | `agent-backend` | `./mvnw sonar:sonar` (sonar-maven-plugin 5.9) | JaCoCo of the Backend + Integration stages (same workspace) |
+| Frontend analysis | `agent-frontend` | `npx @sonar/scan@5.1.0` on the agent's JDK 21 | lcov of the Frontend stage (`ng test … --coverage` added) |
+
+- Both run inside `withSonarQubeEnv` (Jenkins plugin `sonar` 2.19.1: server URL + token, link on the build page) with
+  `sonar.qualitygate.wait=true`: the scanner waits for the gate and exits non-zero when it is red → the stage fails,
+  Discord says "failed in Backend analysis / Frontend analysis", **nothing is deployed**.
+- `main` → projects `safe-zone-backend` / `-frontend` with their own analysis tokens. Other branches →
+  `safe-zone-<backend|frontend>-branch-<branch>` (characters other than `A-Za-z0-9_.-` become `-`), created on the
+  first analysis by the technical SonarQube user **`jenkins-ci`** (global *Execute Analysis* + *Create Projects*
+  only; the permission template makes a project's creator its admin).
+- `main` builds then delete the branch projects whose branch no longer exists on GitHub (`git ls-remote`); `jenkins-ci`
+  can only delete projects it created. A failing clean-up never fails the build.
+
+**Jenkins configuration:** plugin `sonar:2.19.1` (`plugins.txt`); `casc.yaml`: SonarQube installation `sonarqube` →
+`http://sonarqube:9000`, credentials `sonar-token-safe-zone-backend`, `sonar-token-safe-zone-frontend`,
+`sonar-token-ci` (secret text, from `sonarqube/secrets/` mounted as Docker secrets); `docker-compose.yml`: both agents
+join the external network `safe-zone-sonarqube` → **start SonarQube before Jenkins**.
+
+**Differences from the plan (§ 4):**
+
+| Plan | As built | Why |
+|---|---|---|
+| `waitForQualityGate` + SonarQube → Jenkins webhook | `sonar.qualitygate.wait=true` in each scanner | works for two analyses in parallel (one `waitForQualityGate` can't tell them apart), and needs no inbound webhook or webhook secret |
+| PR keys `…-pr-<n>` | branch keys `…-branch-<name>` | the plain Git branch source builds branches, not pull requests; a PR's branch is analysed the same way |
+| SonarScanner CLI image on the frontend agent | npm scanner `@sonar/scan` | `agent-frontend` has Node + JDK 21 but no Docker |
+| JRE downloaded by the scanner | the agent's JDK 21 (`skipJreProvisioning`) | SonarSource currently advises turning JRE provisioning off; `java` isn't on the agent's PATH, so it's taken from `JAVA_HOME` |
+
+**Checked (2026-12-02), before pushing:**
+
+| Check | Result |
+|---|---|
+| `setup.sh` twice | gate created with 7 conditions, set as default; `jenkins-ci` with `scan` + `provisioning` only; token created once |
+| Planted bug (`value === NaN`) analysed as a branch project with `jenkins-ci` + `qualitygate.wait` | **QUALITY GATE STATUS: FAILED**, scanner exit 3; failed condition: reliability issues = 2 |
+| That branch project | private; only `jenkins-ci` is admin |
+| `jenkins-ci` deletes `safe-zone-backend` (main) / its branch project | 404 / 204 |
+| Jenkins after rebuild | plugin `sonar` 2.19.1 active; installation `sonarqube` as in `casc.yaml`; the 3 tokens are credentials; `gitea-login` gone; both agents online |
+| Agents → `http://sonarqube:9000/api/system/status` | `UP` from both |
+| npm scanner on `agent-frontend` (branch project) | Java 21.0.12 of the agent, lcov imported, gate **PASSED** |
+| Clean-up script on `agent-backend` (`sh`, as in Jenkins) | deleted the project of a branch that doesn't exist; kept the one of `main` |
+| `ng test --coverage` with the JUnit reporters | both `lcov.info` and `junit.xml` (59 tests) written |
+| Jenkins linter | "Jenkinsfile successfully validated." |
+
+**Still to check (needs the push):** a real `main` build with both analysis stages green and the deploy after them;
+the failure check on a test branch (a deliberate issue → *Code analysis* red, nothing deployed, Discord ❌); the
+branch project removed by the next `main` build after the test branch is deleted.

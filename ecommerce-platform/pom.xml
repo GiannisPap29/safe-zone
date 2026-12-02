@@ -50,6 +50,12 @@
         <sonar.projectName>safe-zone-backend</sonar.projectName>
         <!-- Each module's JaCoCo XML report (written by the "report" execution below) -->
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!-- Reviewed exception (docs/SAFE-ZONE.md § 16): java:S4502 "CSRF protection disabled" in the services'
+             SecurityConfig only. The APIs are stateless and authenticate with a JWT in the Authorization header,
+             never with cookies, so cross-site requests carry no credentials. Any other file still reports it. -->
+        <sonar.issue.ignore.multicriteria>csrf</sonar.issue.ignore.multicriteria>
+        <sonar.issue.ignore.multicriteria.csrf.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.csrf.ruleKey>
+        <sonar.issue.ignore.multicriteria.csrf.resourceKey>**/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.csrf.resourceKey>
     </properties>
 
     <dependencyManagement>

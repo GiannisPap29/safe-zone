@@ -26,7 +26,7 @@ Decisions are made one at a time and recorded here.
 | [017](#adr-017--mr-jenk-frontend-test-runner-in-ci) | mr-jenk: frontend test runner in CI | Accepted |
 | [018](#adr-018--safe-zone-sonarqube-hosting-and-security) | safe-zone: SonarQube hosting and security | Accepted |
 | [019](#adr-019--safe-zone-source-host-and-github-integration) | safe-zone: source host and GitHub integration | Accepted |
-| [020](#adr-020--safe-zone-analysis-in-the-pipeline-and-quality-gate) | safe-zone: analysis in the pipeline and quality gate | Proposed |
+| [020](#adr-020--safe-zone-analysis-in-the-pipeline-and-quality-gate) | safe-zone: analysis in the pipeline and quality gate | Accepted |
 | [021](#adr-021--safe-zone-code-review-and-approval) | safe-zone: code review and approval | Proposed |
 | [022](#adr-022--safe-zone-notifications-and-ide-bonus) | safe-zone: notifications and IDE (bonus) | Proposed |
 
@@ -599,7 +599,7 @@ id `buy01-zone01-gitea` is kept so the branch jobs keep their history.
 
 ## ADR-020 — safe-zone: analysis in the pipeline and quality gate
 
-**Status: Proposed (2026-11-23).** Details: [SAFE-ZONE.md § 4, § 7](SAFE-ZONE.md).
+**Status: Accepted (2026-12-02).** Details: [SAFE-ZONE.md § 4, § 7, § 17](SAFE-ZONE.md).
 
 **Context.** Community Build analyses only one branch per project (no branch/PR analysis). The project has no
 coverage reports yet. The pipeline must fail when SonarQube finds issues.
@@ -612,6 +612,16 @@ coverage reports yet. The pipeline must fail when SonarQube finds issues.
 - `main` → the main projects; PRs / other branches → throw-away keys `…-pr-<n>` (no third-party branch plugin).
 - Rules: built-in **Sonar way** profiles; custom gate `safe-zone` on new code (Sonar way conditions, coverage ≥ 80 %).
 - Continuous monitoring: every push plus a nightly analysis of `main`.
+
+**Outcome (2026-12-02).** Accepted with these changes, found while building (SAFE-ZONE § 17):
+- Gate `safe-zone` = **all code**: no reliability issue, no security issue, all hotspots reviewed; **new code**: the
+  Sonar way conditions. The first findings were fixed before the gate was enforced (SAFE-ZONE § 16).
+- The scanners fail the stage themselves (`sonar.qualitygate.wait=true`) instead of `waitForQualityGate` + webhook:
+  it works for the two parallel analyses and needs no inbound webhook to Jenkins.
+- Non-`main` branches use `…-branch-<name>` projects (Jenkins builds branches, not PRs), created by the technical user
+  `jenkins-ci` (analyse + create projects only; admin of what it creates) and deleted by `main` builds when the branch
+  is gone. `main` keeps project-scoped analysis tokens.
+- Frontend scanner: `@sonar/scan` (npm) on the agent's JDK 21; JRE provisioning off (SonarSource advice).
 
 ---
 

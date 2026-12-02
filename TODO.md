@@ -377,6 +377,17 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
   Vitest coverage (88.7 % lines), `frontend/sonar-project.properties`; first analysis of both projects: backend
   3 vulnerabilities (CSRF disabled), 1 bug, 12 % duplication; frontend 7 bugs (unhandled promises). Gates "OK"
   because the default gate checks only new code → Q4. Details: SAFE-ZONE § 15.
+- Q4 agreed: custom gate `safe-zone` (all code: no bugs / vulnerabilities, hotspots reviewed; new code: Sonar way);
+  findings fixed first, then the gate in Jenkins.
+- **Phase 6 done:** 13 findings fixed, CSRF ×3 reviewed as safe (stateless JWT in the Authorization header) and kept
+  with a comment + a scoped rule exception in the root pom; duplication kept by design (ADR-003/004). 7 new backend
+  tests. Re-analysis: both projects 0 issues, ratings A. Details: SAFE-ZONE § 16.
+- Q3 agreed: one throw-away SonarQube project per non-`main` branch.
+- **Phase 3 built:** gate `safe-zone` (7 conditions, default), technical user `jenkins-ci`, Jenkins plugin `sonar`
+  2.19.1 + 3 token credentials, agents on the SonarQube network, *Code analysis* stage with `qualitygate.wait`.
+  Checked by hand: a planted bug fails the gate (scanner exit 3); npm scanner on the agent passes; clean-up deletes
+  stale branch projects and keeps live ones; `jenkins-ci` can't delete `main`'s project; linter OK. Found: `java` not
+  on `agent-frontend`'s PATH. Real pipeline run after the push. Details: SAFE-ZONE § 17.
 
 ### Phase 0 — Decisions and prerequisites
 - [x] Q1 source host: GitHub main, zone01 for submission (ADR-019 Accepted, 2026-12-02)
@@ -403,11 +414,14 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - [x] First analysis of `safe-zone-backend` and `safe-zone-frontend` (SAFE-ZONE § 15); findings → phase 6
 
 ### Phase 3 — Jenkins (R-SQ-04, R-SQ-05, R-SQ-06)
-- [ ] SonarQube Scanner plugin (pinned) + server config in `casc.yaml`; `sonar-token` credential
-- [ ] Stages *Code analysis* (backend ∥ frontend) and *Quality gate* (`waitForQualityGate abortPipeline: true`)
-      before *Docker images*; linted
+- [x] Gate `safe-zone` (default) + technical user `jenkins-ci` in `sonarqube/setup.sh` (2026-12-02)
+- [x] Plugin `sonar:2.19.1`, installation `sonarqube` + 3 token credentials in `casc.yaml`; agents on `safe-zone-sonarqube`
+- [x] Stage *Code analysis* (backend ∥ frontend) with `sonar.qualitygate.wait`, before *Docker images*; per-branch
+      projects + clean-up on `main`; linted; each piece checked by hand (SAFE-ZONE § 17)
+- [ ] Team: commit + push to GitHub; first `main` build with *Code analysis* green, then deployed
+- [ ] Check on a test branch: deliberate issue → *Code analysis* red, nothing deployed, Discord ❌; delete the branch →
+      the next `main` build removes its SonarQube projects
 - [ ] Nightly analysis of `main`
-- [ ] Check on a test branch: deliberate vulnerability → gate red → build FAILED, nothing deployed, Discord ❌
 
 ### Phase 4 — GitHub (R-SQ-03)
 - [ ] Repository / remotes per Q1; self-hosted Actions runner on this machine
@@ -419,8 +433,10 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - [ ] `CODEOWNERS`, PR template
 - [ ] Check: PR with an issue blocked; fixed + approved → merged → deployed by Jenkins
 
-### Phase 6 — Fix the findings (R-SQ-10)
-- [ ] Fix bugs / vulnerabilities / hotspots / code smells through PRs; false positives marked with a reason
+### Phase 6 — Fix the findings (R-SQ-10) — done before phase 3 (team decision)
+- [x] 14 findings fixed or reviewed; reviewed CSRF exception in the root pom (SAFE-ZONE § 16, 2026-12-02)
+- [x] 7 new backend tests (`UpdateProfileRequestTest`, `StoredImageTest`); all tests + build pass; re-analysis 0 issues
+- [ ] Later findings: fixed through pull requests (phase 5 process)
 
 ### Phase 7 — Bonus (R-SQ-11, R-SQ-12) — only if Q7 = yes
 - [ ] Quality-gate line in the Discord message; SonarQube email notifications (optional)

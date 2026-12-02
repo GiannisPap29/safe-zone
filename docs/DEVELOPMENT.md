@@ -144,10 +144,11 @@ What the Jenkins pipeline runs ([`Jenkinsfile`](../Jenkinsfile), [MR-JENK.md](MR
 |---|---|---|
 | Backend unit tests + jars | `./mvnw -B -Dtest='!*IntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false package` (`ecommerce-platform/`) | `*/target/surefire-reports/TEST-*.xml` |
 | Backend integration tests | `./mvnw -B test -Dtest='*IntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false` (needs Docker) | same |
-| Frontend tests | `npm ci && npx ng test --watch=false --reporters=junit --reporters=default --output-file=test-results/junit.xml` (`frontend/`, Node ≥ 22.22.3; CI uses 24.15.0) | `frontend/test-results/junit.xml` (git-ignored) |
+| Frontend tests | `npm ci && npx ng test --watch=false --coverage --reporters=junit --reporters=default --output-file=test-results/junit.xml` (`frontend/`, Node ≥ 22.22.3; CI uses 24.15.0) | `frontend/test-results/junit.xml`, `frontend/coverage/frontend/lcov.info` (git-ignored) |
 | Frontend build | `npx ng build` (`frontend/`) | `frontend/dist/` |
 | Images + deploy | `docker compose up -d --build --wait` (repo root) | container health |
 | Smoke test | `npx newman run postman/buy-01.postman_collection.json -e postman/docker.postman_environment.json --working-dir postman --insecure -r cli,junit` | Newman JUnit XML |
+| Code analysis (safe-zone) | backend `./mvnw sonar:sonar`, frontend `npx @sonar/scan@5.1.0 -Dsonar.scanner.skipJreProvisioning=true`, both with `-Dsonar.qualitygate.wait=true` (see *Coverage and SonarQube analysis* below) | SonarQube projects; red gate = non-zero exit |
 
 Jenkins itself listens on **127.0.0.1:8090**, because 8080 is the gateway's port in `docker-compose.dev.yml`.
 Start / stop: [jenkins/README.md](../jenkins/README.md) (`docker compose -f jenkins/docker-compose.yml …`).

@@ -84,7 +84,7 @@ export class Register {
             duration: 4000,
             panelClass: 'snackbar-success',
           });
-          this.router.navigate(['/login'], { queryParams: { email } });
+          void this.router.navigate(['/login'], { queryParams: { email } });
         },
         error: (error: unknown) => {
           this.submitting.set(false);

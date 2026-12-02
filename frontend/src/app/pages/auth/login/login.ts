@@ -60,7 +60,7 @@ export class Login {
           duration: 4000,
           panelClass: 'snackbar-success',
         });
-        this.router.navigateByUrl(this.returnUrl());
+        void this.router.navigateByUrl(this.returnUrl());
       },
       error: (error: unknown) => {
         this.submitting.set(false);

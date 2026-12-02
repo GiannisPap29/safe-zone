@@ -4,13 +4,14 @@
 # 1. Creates, only when they don't exist yet (never overwrites, never prints a secret):
 #      sonarqube/.env                     from .env.example (stops on the first run: set the admin user names)
 #      sonarqube/secrets/db_password      PostgreSQL password
-#      sonarqube/secrets/*_password       built-in admin, the 2 team admins, the demo viewer
+#      sonarqube/secrets/*_password       built-in admin, the 2 team admins, the demo viewer, jenkins-ci
 # 2. Starts the stack (docker compose up -d --wait).
 # 3. Configures SonarQube through its Web API:
 #      built-in admin password changed from admin/admin · sign-in required · new projects private ·
 #      signed-in users can't analyse or create projects · team admins + demo viewer ·
 #      projects safe-zone-backend / safe-zone-frontend · one analysis token per project
-#      (sonarqube/secrets/token_<project>).
+#      (sonarqube/secrets/token_<project>) · quality gate "safe-zone" (default) · technical user jenkins-ci for
+#      the per-branch projects (sonarqube/secrets/token_jenkins_ci).
 #
 # Usage: ./sonarqube/setup.sh   (from any directory)
 set -euo pipefail
@@ -44,7 +45,7 @@ if [ ! -s secrets/db_password ]; then
 fi
 # SonarQube's password policy: >= 12 characters with upper case, lower case, a digit and a special character.
 # 18 random bytes in base64 (24 characters) + "Aa1#" always meets it.
-for name in admin_password admin1_password admin2_password viewer_password; do
+for name in admin_password admin1_password admin2_password viewer_password jenkins_ci_password; do
   if [ ! -s "secrets/$name" ]; then
     printf '%sAa1#' "$(openssl rand -base64 18 | tr -d '\n')" > "secrets/$name"
     echo "created secrets/$name"
@@ -105,7 +106,42 @@ for perm in issueadmin securityhotspotadmin; do
   admin_api -X POST "$SONAR_URL/api/permissions/add_group_to_template" -d "templateName=Default template" \
     -d groupName=sonar-administrators -d "permission=$perm"
 done
+# Whoever creates a project administers it. Only admins and the jenkins-ci user may create projects, so this lets
+# jenkins-ci delete the per-branch projects it creates (ADR-020).
+admin_api -X POST "$SONAR_URL/api/permissions/add_project_creator_to_template" -d "templateName=Default template" \
+  -d permission=admin
 echo "security settings applied"
+
+# --- Quality gate "safe-zone" (ADR-020, Q4), the default for every project -------------------------------------
+# All code: no reliability issue (bug), no security issue (vulnerability), every security hotspot reviewed.
+# New code: the built-in "Sonar way" conditions.
+GATE=safe-zone
+GATE_CONDITIONS=(
+  "software_quality_reliability_issues GT 0"
+  "software_quality_security_issues GT 0"
+  "security_hotspots_reviewed LT 100"
+  "new_violations GT 0"
+  "new_coverage LT 80"
+  "new_duplicated_lines_density GT 3"
+  "new_security_hotspots_reviewed LT 100"
+)
+if ! admin_api "$SONAR_URL/api/qualitygates/show?name=$GATE" > /dev/null 2>&1; then
+  admin_api -X POST "$SONAR_URL/api/qualitygates/create" -d "name=$GATE" > /dev/null
+  echo "quality gate $GATE created"
+fi
+existing_metrics=$(admin_api "$SONAR_URL/api/qualitygates/show?name=$GATE" \
+  | python3 -c "import json,sys; print(' '.join(c['metric'] for c in json.load(sys.stdin)['conditions']))")
+for condition in "${GATE_CONDITIONS[@]}"; do
+  read -r metric op error <<< "$condition"
+  case " $existing_metrics " in
+    *" $metric "*) ;;
+    *)
+      admin_api -X POST "$SONAR_URL/api/qualitygates/create_condition" -d "gateName=$GATE" \
+        -d "metric=$metric" -d "op=$op" -d "error=$error" > /dev/null
+      echo "quality gate $GATE: condition $metric $op $error added" ;;
+  esac
+done
+admin_api -X POST "$SONAR_URL/api/qualitygates/set_as_default" -d "name=$GATE"
 
 json_field() { # json_field <python expression on d> : reads JSON on stdin
   python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"
@@ -141,6 +177,22 @@ ensure_user() { # ensure_user <login> <password-file> <admin: yes|no>
 ensure_user "$SONAR_ADMIN1_ID" secrets/admin1_password yes
 ensure_user "$SONAR_ADMIN2_ID" secrets/admin2_password yes
 ensure_user viewer secrets/viewer_password no
+
+# Technical user for Jenkins' branch analyses (ADR-020): may analyse and create projects, nothing else. It
+# administers only the per-branch projects it creates (template rule above), so it can delete them again.
+# Its password is never used to sign in; Jenkins uses its token (secrets/token_jenkins_ci).
+ensure_user jenkins-ci secrets/jenkins_ci_password no
+for perm in scan provisioning; do
+  admin_api -X POST "$SONAR_URL/api/permissions/add_user" -d login=jenkins-ci -d "permission=$perm"
+done
+if [ ! -s secrets/token_jenkins_ci ]; then
+  admin_api -X POST "$SONAR_URL/api/user_tokens/revoke" -d login=jenkins-ci -d name=ci-branches > /dev/null || true
+  token_tmp=$(mktemp -p secrets)
+  admin_api -X POST "$SONAR_URL/api/user_tokens/generate" -d login=jenkins-ci -d name=ci-branches -d type=USER_TOKEN \
+    | python3 -c "import json,sys; sys.stdout.write(json.load(sys.stdin)['token'])" > "$token_tmp"
+  mv "$token_tmp" secrets/token_jenkins_ci
+  echo "created secrets/token_jenkins_ci (jenkins-ci: branch analyses)"
+fi
 
 # Projects (private, main branch "main") and one analysis token per project
 for project in "${PROJECTS[@]}"; do
@@ -182,5 +234,6 @@ SonarQube is ready: $SONAR_URL (this machine only)
   Team admins: $SONAR_ADMIN1_ID, $SONAR_ADMIN2_ID   passwords: sonarqube/secrets/admin1_password, admin2_password
   Demo viewer: viewer                    password: sonarqube/secrets/viewer_password
   Projects:    ${PROJECTS[*]}
-  Tokens:      sonarqube/secrets/token_<project> (used by Jenkins in phase 3)
+  Gate:        safe-zone (default for every project)
+  Tokens:      sonarqube/secrets/token_<project> (main), token_jenkins_ci (branches) — Jenkins credentials
 EOF

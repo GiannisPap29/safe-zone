@@ -55,6 +55,9 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JsonAuthErrorHandler authErrorHandler)
             throws Exception {
+        // CSRF protection is off on purpose: the API is stateless and authenticates only with a JWT in the
+        // Authorization header. Browsers never attach that header by themselves (no cookies, no session), so a
+        // forged cross-site request carries no credentials. Recorded for SonarQube rule java:S4502 in the root pom.
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth

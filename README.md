@@ -269,6 +269,7 @@ Only the mandatory part of the brief is done (no bonus).
 
 ```
 every branch:  Backend (unit tests + jars) ∥ Frontend (Vitest + build)  →  Integration tests (Testcontainers)
+               →  Code analysis: SonarQube backend ∥ frontend, red quality gate = build FAILED (safe-zone)
 main only:     Docker images :<build>  →  Deploy (compose up --wait)  →  Smoke test (Newman)  →  Promote :stable
 on failure:    deploy or smoke test failed  →  redeploy the last :stable build (rollback)
 always:        one Discord message: result, failed stage, commit, tests, deployment, link
@@ -353,9 +354,12 @@ git -c credential.helper= ls-remote https://github.com/GiannisPap29/safe-zone.gi
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"content":"buy01 Jenkins: test"}' "$(cat jenkins/secrets/discord_webhook)"
 ```
 
-**6. Start Jenkins** (the first image build takes a few minutes):
+**6. Start SonarQube, then Jenkins** (the first image builds take a few minutes). Jenkins' agents join SonarQube's
+Docker network and Jenkins reads the SonarQube tokens, so SonarQube comes first
+([sonarqube/README.md](sonarqube/README.md)):
 
 ```bash
+./sonarqube/setup.sh          # first run creates sonarqube/.env: set the two admin names, then run it again
 docker compose -f jenkins/docker-compose.yml up -d --build --wait
 ```
 

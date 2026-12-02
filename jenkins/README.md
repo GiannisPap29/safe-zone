@@ -99,6 +99,11 @@ Jenkins credentials:
 | `agent-ssh-key` | SSH private key (system scope) | `secrets/agent_ssh_key` | controller → agents |
 | `discord-webhook` | secret text | `secrets/discord_webhook` | notifications to `#buy01-ci` |
 | `buy01-env` | secret file | `../.env` (the application's `.env`) | deployment with Docker Compose |
+| `sonar-token-safe-zone-backend`, `sonar-token-safe-zone-frontend` | secret text | `../sonarqube/secrets/token_safe-zone-*` | SonarQube analysis of `main` (each token: its own project only) |
+| `sonar-token-ci` | secret text | `../sonarqube/secrets/token_jenkins_ci` | SonarQube analysis of other branches (user `jenkins-ci`, per-branch projects) |
+
+The SonarQube tokens are created by `./sonarqube/setup.sh`: run it **before** starting Jenkins. The agents also join
+SonarQube's Docker network `safe-zone-sonarqube` (http://sonarqube:9000), which must exist when Jenkins starts.
 
 **Git checkout:** the GitHub repository is public, so Jenkins clones it over HTTPS without any credential
 (ADR-019). Until 2026-12-02 Jenkins used a zone01 login (`gitea-login`); it was removed when the source moved to GitHub.

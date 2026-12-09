@@ -337,3 +337,148 @@ the Discord channel is open, and you are signed in at http://localhost:8090.
    "deploy #N failed, rolled back to #M", ⚠️ in Discord, https://localhost still works.
 5. **Jenkinsfile (J8).** Walk through the `Jenkinsfile`: options, stages, `when { branch 'main' }`, `post` sections,
    helpers (`compose`, `rollback`, `notifyDiscord`).
+
+## safe-zone — SonarQube audit
+
+Updated 2026-12-09. Every answer below is backed by a real run on this machine (Jenkins build numbers refer to the
+multibranch job `buy01`; SonarQube values read through the Web API on 2026-12-09). Plan and details:
+[SAFE-ZONE.md](SAFE-ZONE.md) (§ 14–19 are the results of each phase); decisions ADR-018 … ADR-021 in
+[DECISIONS.md](DECISIONS.md); requirements and status: [REQUIREMENTS.md § 6](REQUIREMENTS.md#6-safe-zone--code-quality-requirements-sonarqube).
+Start everything with `./stack.sh setup` ([README](../README.md#set-up-everything-from-a-fresh-clone)).
+
+**The flow in one line:** `git push` → GitHub Actions (our self-hosted runner) → Jenkins builds that commit → tests →
+SonarQube analysis of backend ∥ frontend → quality gate `safe-zone` → red gate = build FAILED = GitHub check
+`jenkins` red = the pull request can't be merged; green on `main` = deploy.
+
+### Functional
+
+| # | Question | Answer | Evidence |
+|---|---|---|---|
+| S1 | Is the SonarQube web interface accessible and configured for the project's codebase? | **Yes.** <http://localhost:9000> (this machine only), sign-in required. Two projects: `safe-zone-backend` (Maven, the 5 Spring Boot modules) and `safe-zone-frontend` (Angular), each with test coverage imported (JaCoCo / Vitest lcov) and the gate `safe-zone` | Both projects: gate **OK**, 0 open issues; backend 2 649 lines, coverage 86.6 %; frontend 3 938 lines, coverage 90.3 % |
+| S2 | Is SonarQube integrated with GitHub; does every push trigger analysis? | **Yes.** The workflow [`.github/workflows/jenkins.yml`](../.github/workflows/jenkins.yml) runs on **every push**, on a self-hosted runner on our machine; it starts Jenkins for exactly that commit, waits, and reports the result as the check **`jenkins`** on the commit / pull request (stages listed in the job summary) | First run: push of `c10e6b9` → Jenkins `main` #17 started 15 s later → check `jenkins: success`; PR #1 (`bbc8e1f`): check green after 3.3 min ([SAFE-ZONE § 18](SAFE-ZONE.md)) |
+| S3 | Is SonarQube set up with Docker and does it analyse code in the CI/CD pipeline? | **Yes.** SonarQube Community Build 26.11 + PostgreSQL 18.7 in Docker ([`sonarqube/`](../sonarqube/README.md)), configured by an idempotent script through the Web API (no clicks in the UI). The `Jenkinsfile` stage **Code analysis** runs on every branch: Backend analysis (Maven scanner) ∥ Frontend analysis (npm scanner), on the Jenkins agents, which reach SonarQube over a Docker network | `main` #15: both analyses passed, then deployed; every build since runs them ([SAFE-ZONE § 17](SAFE-ZONE.md)) |
+| S4 | Does the pipeline analyse correctly and **fail** on quality or security issues? | **Yes.** Each scanner runs with `sonar.qualitygate.wait=true`: it waits for the gate and exits non-zero when it is red → the stage fails → no Docker images, no deploy, Discord ❌, GitHub check red | `sonar-gate-check` #2 (commit `00e1659`, `[...prices].sort()` on numbers — compiles and passes every test): **Frontend analysis FAILED**, `QUALITY GATE STATUS: FAILED` on reliability issues = 1 (`typescript:S2871`), later stages skipped |
+| S5 | Is there a code review and approval process? | **Yes.** `main` is protected (rules also for admins): changes only through pull requests; the check `jenkins` must be green and the branch up to date; **1 approval from a code owner** who didn't push the last commit ([`CODEOWNERS`](../.github/CODEOWNERS): both team members); a new commit dismisses the approval; conversations resolved; no force push. PR template with an author checklist (gate green, SonarQube issues fixed or explained) | Admin's direct update of `main` → **422** "Changes must be made through a pull request"; PR #1: check green, merge **blocked** "Review required" until the other member approves ([SAFE-ZONE § 19](SAFE-ZONE.md)) |
+
+### Comprehension (what to explain)
+
+**S6 — Setting up SonarQube** ([`sonarqube/`](../sonarqube/README.md), ADR-018):
+
+1. `sonarqube/docker-compose.yml`: two containers, `sonarqube:26.11.0.134175-community` and `postgres:18.7-alpine`
+   (SonarQube's embedded H2 database is only for tests). Pinned versions, port `127.0.0.1:9000` only, database not
+   published, data in named volumes, DB password as a Docker secret file, health check on `api/system/status`.
+2. The host needs `vm.max_map_count` ≥ 524288 (SonarQube's embedded Elasticsearch).
+3. `sonarqube/setup.sh` (safe to run again) creates random passwords in the git-ignored `sonarqube/secrets/`, starts
+   the stack and configures everything through the **Web API**: replaces `admin/admin`, forces sign-in, makes new
+   projects private, removes analysis / project creation / issue changes from ordinary users, creates the two team
+   admins and a read-only `viewer`, the projects `safe-zone-backend` / `safe-zone-frontend` with one **project
+   analysis token** each, the technical user `jenkins-ci` for branch analyses, and the quality gate `safe-zone`.
+   SonarQube has no configuration-as-code, so the script is ours (like JCasC for Jenkins).
+4. The code side: JaCoCo in the Maven build (unit + integration coverage merged), `@vitest/coverage-v8` with lcov in the
+   frontend, `sonar.*` properties in `ecommerce-platform/pom.xml` and `frontend/sonar-project.properties`.
+5. `./stack.sh setup` runs all of this in order (SonarQube → Jenkins → runner).
+
+**S7 — Integration with CI/CD and GitHub** (ADR-019, ADR-020):
+
+- **Jenkins:** plugin `sonar` 2.19.1, configured in `casc.yaml` (server `http://sonarqube:9000`, the three tokens as
+  Jenkins credentials read from `sonarqube/secrets/`). Stage *Code analysis* after the tests, so coverage is from the
+  same build: backend `./mvnw sonar:sonar`, frontend `npx @sonar/scan`, in parallel, inside `withSonarQubeEnv`.
+  `main` analyses into the two main projects; any other branch into its own throw-away project
+  `safe-zone-<backend|frontend>-branch-<name>` (Community Build analyses only one branch per project), deleted by
+  the next `main` build once the branch is gone.
+- **Failing the build:** `sonar.qualitygate.wait=true` — the scanner polls SonarQube until the gate is computed and
+  fails when it is red. (No SonarQube → Jenkins webhook is needed, and it works for the two parallel analyses.)
+- **GitHub:** the repository is public, Jenkins clones it without a credential and also scans it every 2 minutes. On
+  every push GitHub Actions runs our workflow on a **self-hosted runner** in Docker (outbound connection only, no
+  port opened to the internet); it uses a Jenkins account with *Read + Build* only to start the build of that exact
+  commit and turns Jenkins' result into the check `jenkins`. Safe for a public repo: `push` trigger only (never
+  `pull_request` from forks), no checkout, read-only `GITHUB_TOKEN`.
+- **Branch protection** requires that check, so a red quality gate blocks the merge.
+
+**S8 — SonarQube's role in code quality:**
+
+- **Static analysis** of every commit: it reads the source (not the running app) with language rules (quality
+  profiles: built-in *Sonar way*) and reports **issues** by software quality — *reliability* (bugs), *security*
+  (vulnerabilities), *maintainability* (code smells) — plus **security hotspots** (security-sensitive code a person
+  must review), **coverage** (from our test reports) and **duplication**.
+- The **quality gate** turns that into pass / fail. `safe-zone`: on **all code** no reliability issue, no security
+  issue, every hotspot reviewed; on **new code** no new issue, coverage ≥ 80 %, duplication ≤ 3 %, hotspots reviewed.
+  The built-in gate checks only new code — our first analysis passed it with 3 vulnerabilities and 8 bugs, which is why
+  we added the all-code conditions (Q4).
+- **How it improved this project:** the first analysis found 14 findings; all were fixed or reviewed with a written
+  reason (S11). Since then every change is checked before it can reach `main`; a **nightly** Jenkins build of `main`
+  (02:00, analysis only, no deploy) re-checks the code against the current rules even without a push (R-SQ-06); history
+  (*Activity*) shows the trend per project.
+
+### Security
+
+| # | Question | Answer | Evidence |
+|---|---|---|---|
+| S9 | Are permissions set to prevent unauthorized access to analysis results? | **Yes.** Sign-in required (`sonar.forceAuthentication`), projects private, UI only on `127.0.0.1`. Groups: `sonar-administrators` (the two team admins) administer; `sonar-users` (e.g. `viewer`) only browse and see source — SonarQube's defaults (every user may analyse, create projects, close issues, mark hotspots safe) were removed. Tokens are least-privilege: one **project analysis token** per main project; `jenkins-ci` may only analyse and create projects and administers only the branch projects it created. Secrets only in git-ignored files → Docker secrets → Jenkins credentials (masked in logs) | Anonymous `api/projects/search` → **401** (rechecked 2026-12-09); `viewer`: system info / settings change / create project / create token / accept an issue → **403**; backend token on the frontend project → "not authorized"; default `admin/admin` → 401 ([SAFE-ZONE § 14, § 15](SAFE-ZONE.md)) |
+
+### Code quality and standards
+
+| # | Question | Answer | Evidence |
+|---|---|---|---|
+| S10 | Are rules configured correctly; are issues identified accurately? | **Yes.** Built-in default quality profiles (*Sonar way core* in Community Build 26: Java 263 rules, TypeScript 199, JavaScript 200, HTML 36, CSS 30), kept as SonarSource maintains them; the custom gate `safe-zone` (7 conditions, the default for every project). Test files are analysed as tests, not as sources; coverage comes from the real test runs. One reviewed exception, kept in the repository: `java:S4502` (CSRF) only in `**/config/SecurityConfig.java`, because the APIs are stateless and use a JWT in the `Authorization` header (no cookies) | First analysis found real problems: 3 × CSRF disabled, an array record compared by reference, a ReDoS-prone regex, 6 ignored navigation promises, a test without assertion, an unlabelled input; the planted `sort()` bug was found at the exact line ([SAFE-ZONE § 15, § 17](SAFE-ZONE.md)) |
+| S11 | Are code quality issues addressed and committed to the repository? | **Yes.** All 14 findings fixed in code (with 7 new backend tests) or reviewed with a written reason, committed and pushed to GitHub (`514db65`); re-analysis: 0 bugs, 0 vulnerabilities, 0 code smells, ratings A/A/A/A. New findings go through pull requests (S5) | Commit `514db65` on `main`; both projects 0 open issues on 2026-12-09. Backend duplication 11.8 % is kept by design (per-service copies of `ErrorResponse`, `JsonAuthErrorHandler`, `SecurityConfig`: no shared code between microservices, ADR-003/ADR-004); the gate still limits duplication on **new** code to 3 % ([SAFE-ZONE § 16](SAFE-ZONE.md)) |
+
+### Bonus
+
+| # | Question | Answer |
+|---|---|---|
+| S12 | Notifications for analysis results? | **Partly, not as a bonus feature:** every Jenkins build already sends a Discord message naming the failed stage (e.g. "failed in Frontend analysis"), and GitHub shows the check result. No SonarQube email / Slack notifications (Q7 not decided) |
+| S13 | IDE integration for real-time feedback? | **No** (Q7 not decided) |
+
+### Demo script (about 20 minutes)
+
+Before: `./stack.sh status` shows everything running; you are signed in to Jenkins (<http://localhost:8090>), the
+Discord channel and the GitHub repository are open. The other team member is ready to review on GitHub.
+
+1. **Setup (S1, S3, S6).** `./stack.sh status`. Show `sonarqube/docker-compose.yml` and `sonarqube/setup.sh`. Open
+   <http://localhost:9000> in a private window: login page only.
+2. **Permissions (S9).** Sign in as `viewer`: both projects readable, no *Administration*; an issue's status can't be changed
+   (accept / false positive need *Administer Issues*). Anonymous API call → 401:
+   `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:9000/api/projects/search`. As a team admin:
+   *Administration → Security → Global permissions* and the project permissions.
+3. **Rules, results, fixes (S8, S10, S11).** As admin: *Quality Gates → safe-zone* (7 conditions), *Quality
+   Profiles* (Sonar way core). Project `safe-zone-backend`: measures, coverage per file, *Activity* (the first
+   analysis with issues, then 0). `git show 514db65 --stat` and the CSRF exception in `ecommerce-platform/pom.xml`.
+4. **A bad change is stopped (S2, S4, S7).** Create a branch with the planted bug and push it:
+
+   ```bash
+   git switch -c demo-gate main
+   git checkout 00e1659 -- frontend/src/app/core/utils/price-sort.ts
+   git commit -m "demo: sort prices"        # the bug: [...prices].sort() sorts numbers as text
+   git push github demo-gate
+   ```
+
+   GitHub → *Actions*: workflow CI starts at once; Jenkins builds `demo-gate`: tests green, **Frontend analysis red**
+   (`QUALITY GATE STATUS: FAILED`), Docker images / Deploy skipped; Discord ❌. SonarQube: project
+   `safe-zone-frontend-branch-demo-gate`, issue `typescript:S2871` at `price-sort.ts:5`, gate failed.
+5. **Review and approval (S5).** Open a pull request `demo-gate` → `main`: the template, check `jenkins` red, merge
+   blocked. Fix the bug and add a test (otherwise the new file has 0 % coverage and the gate stays red on "coverage on
+   new code ≥ 80 %"):
+
+   ```bash
+   sed -i 's/\.sort();/.sort((a, b) => a - b);/' frontend/src/app/core/utils/price-sort.ts
+   cat > frontend/src/app/core/utils/price-sort.spec.ts <<'TS'
+   import { sortedPrices } from './price-sort';
+
+   describe('sortedPrices', () => {
+     it('sorts numbers by value, not as text', () => {
+       expect(sortedPrices([10, 9, 1])).toEqual([1, 9, 10]);
+     });
+   });
+   TS
+   git add frontend/src/app/core/utils/ && git commit -m "demo: sort prices by value" && git push github demo-gate
+   ```
+
+   Check green, merge still blocked — **review required**. The other member reviews (code + SonarQube project) and approves; merge → the branch is deleted,
+   `main` builds, deploys, and removes the branch's SonarQube projects. (Show also: a direct `git push github main` is
+   rejected.)
+6. **Questions (S6 – S8).** Explain the flow line at the top of this section with the `Jenkinsfile` stage *Code
+   analysis* and `.github/workflows/jenkins.yml` open.
+
+Step 5 changes `main` (a small helper file with its fix). To leave `main` unchanged, close the pull request instead of
+merging after the approval, and delete the branch.

@@ -164,7 +164,8 @@ Check like mr-jenk: anonymous API call → 401, viewer can't administer (403), t
 
 - Every push to `main` (Jenkins) and every PR (Actions or Jenkins) is analysed; history in SonarQube *Activity*.
 - A **nightly** analysis of `main` (Jenkins `cron('H 2 * * *')` on `main`, or an Actions `schedule`), so new rules and
-  vulnerability data from SonarQube upgrades show up even without commits.
+  vulnerability data from SonarQube upgrades show up even without commits. **As built (§ 20):** Jenkins timer on
+  `main` at 02:00 Athens time; tests + analysis, no deploy.
 - The project overview (bugs, vulnerabilities, hotspots, coverage, duplication) is the dashboard for the demo.
 
 ## 10. safe-zone — Bonus (Q7)
@@ -198,9 +199,9 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 | 0 | 🟡 Q1, Q2 answered; job + README point at GitHub (2026-12-02). Left: Q3 … Q8, first push to GitHub, `aandriko` as collaborator. `gitea-login` removed | – |
 | 1 | ✅ `sonarqube/`: SonarQube + PostgreSQL in Docker, `setup.sh` (admin password, auth, users, permissions, projects, tokens); security checks (§ 14, 2026-12-02). Quality gate → phase 2/3 (ADR-020), webhook → phase 3 | ADR-018 ✅ |
 | 2 | ✅ Coverage: JaCoCo (backend), Vitest `lcov` (frontend); first manual analysis of both projects (§ 15, 2026-12-02) | phase 1 ✅ |
-| 3 | ✅ Jenkins: SonarQube plugin + `casc.yaml`, *Code analysis* stage with the gate (§ 17); `main` #15 green, `sonar-gate-check` #2 red on the gate, `main` #16 cleaned up (2026-12-09). Left: nightly analysis | phase 2 ✅ |
+| 3 | ✅ Jenkins: SonarQube plugin + `casc.yaml`, *Code analysis* stage with the gate (§ 17); `main` #15 green, `sonar-gate-check` #2 red on the gate, `main` #16 cleaned up (2026-12-09); nightly analysis (§ 20) | phase 2 ✅ |
 | 4 | ✅ GitHub: self-hosted runner + workflow `jenkins` that triggers Jenkins and reports its result (§ 18); first push: check `jenkins` success, Jenkins `main` #17 started 15 s after the push (2026-12-09) | Q1 ✅, Q5 ✅ |
-| 5 | 🟡 Review process: `CODEOWNERS`, PR template, protection JSON written (§ 19, 2026-12-09); applied after `aandrik23` accepts the invitation; demo PR | phase 4 ✅ |
+| 5 | 🟡 Review process: `CODEOWNERS`, PR template, protection **applied** (§ 19, 2026-12-09); demo PR once `aandrik23` accepts the invitation | phase 4 ✅ |
 | 6 | ✅ Fix the issues found, document the reviewed exceptions (§ 16, 2026-12-02 — done before phase 3, team decision) | phase 2 ✅ |
 | 7 | Bonus (if Q7 = yes): email notifications, SonarQube for IDE | phase 1 |
 | 8 | Audit: README set-up from a fresh clone, AUDIT-ANSWERS (S1 … S13), dry run | all |
@@ -552,3 +553,41 @@ request is the demo (blocked until `jenkins` is green and the other member appro
 
 **Checked:** the required check's source — `jenkins` on `c10e6b9` comes from app `github-actions`, id 15368; the
 protection JSON is valid; `aandrik23` is a GitHub user account. Applying and the demo pull request: after step 2.
+
+**Applied (2026-12-09, option A: before the second member joined).** Files pushed as the last direct push (`bd41e2d`),
+then `gh api … branches/main/protection --input .github/branch-protection.json` and `delete_branch_on_merge=true`.
+Read back from GitHub: required check `jenkins` (app 15368), strict; 1 approval, code owners, dismiss stale, last-push
+approval; enforce admins; conversation resolution; no force push, no deletion; `main` protected.
+
+| Check | Result |
+|---|---|
+| Admin (GiannisPap29) moves `main` through the API (to the commit it already points at) | **422** "Changes must be made through a pull request. Required status check "jenkins" is in progress." — `main` unchanged |
+| GitHub's CODEOWNERS check | 1 error until Andreas accepts: "Unknown owner @aandrik23 … write access" (expected; the file is right for then) |
+
+Correction to the order above: "rules also for admins" can't lock the repository for good — an admin can always change
+or remove the protection itself. Until `aandrik23` accepts, pull requests simply wait for an approval.
+
+**Still to check (after `aandrik23` accepts):** CODEOWNERS without errors; the demo pull request — blocked until
+`jenkins` is green and the other member approves, a new commit dismisses the approval, merge → Jenkins deploys `main`.
+
+## 20. safe-zone — Nightly analysis of `main` (R-SQ-06, 2026-12-09)
+
+Decision (2026-12-09): a Jenkins timer at **02:00** (Athens time), as proposed in § 9; not an Actions `schedule` (the
+workflow stays push-only).
+
+| Piece | As built (`Jenkinsfile`) |
+|---|---|
+| Timer | `triggers { cron(env.BRANCH_NAME == 'main' ? 'TZ=Europe/Athens\n0 2 * * *' : '') }` — only `main` gets a timer. The controller runs in UTC, so the time zone is part of the spec |
+| What runs | Backend ∥ Frontend, Integration tests, **Code analysis** (both projects, gate `safe-zone`, branch clean-up) — the current rules and gate against the unchanged code |
+| What doesn't | Docker images, Deploy, Smoke test, Promote: `when { … branch 'main'; not { triggeredBy 'TimerTrigger' } }` — nothing new to ship, the running app stays as it is |
+| Discord | title `(main, nightly)`; deployment line "not deployed (nightly analysis: the running app is unchanged)" |
+| Takes effect | after `main` has run this `Jenkinsfile` once (Jenkins registers the trigger on the branch job then) |
+
+**Checked (2026-12-09):** Jenkins linter "successfully validated"; Jenkins itself parsed the spec (script console,
+`CronTabList`): next runs 2026-12-10 00:00 UTC = 02:00 EET, then 2026-12-11 02:00 EET.
+
+**Limit:** the machine must be on at 02:00. Jenkins doesn't catch up a missed run; the next push to `main` and the
+following night still analyse.
+
+**Still to check (after the merge):** the branch job `main` lists the timer trigger; the first nightly build: cause
+"Started by timer", analysis stages green, deploy stages skipped, Discord message as above.

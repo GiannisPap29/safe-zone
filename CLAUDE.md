@@ -64,7 +64,7 @@ buy-01 is a school e-commerce project: Spring Boot microservices (`ecommerce-pla
 - GitHub Actions: `.github/workflows/jenkins.yml` runs on the self-hosted runner in `github-runner/` (start it after
   Jenkins) and only triggers Jenkins and reports its result (check `jenkins`). Keep it `push`-only with no checkout:
   the repository is public. Runner secrets live in the git-ignored `github-runner/secrets/`.
-- Review process (ADR-021): once `.github/branch-protection.json` is applied, `main` takes changes only through pull
+- Review process (ADR-021): since 2026-12-09 `.github/branch-protection.json` is applied: `main` takes changes only through pull
   requests with a green `jenkins` check and the other team member's approval (also for admins). Suggest a branch +
   pull request for every change; never suggest a direct push to `main`.
 

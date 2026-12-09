@@ -7,6 +7,8 @@
 //   main only    : Docker images :<build> -> deploy -> smoke test -> promote to :stable
 //                  a failed deploy or smoke test redeploys the last :stable images (rollback, ADR-015)
 //   always       : Discord message to #buy01-ci with the result (ADR-014)
+//   nightly      : main is built again at 02:00 (Athens time) by a timer: tests + SonarQube analysis with the current
+//                  rules and gate (continuous monitoring, R-SQ-06); no images, no deploy (nothing new to ship)
 //
 // Agents (jenkins/docker-compose.yml):
 //   maven / docker / deploy -> agent-backend  (JDK 21, Docker CLI + the host's Docker engine)
@@ -30,6 +32,13 @@ pipeline {
         parallelsAlwaysFailFast()
         // Each stage checks out the code itself, with retries (checkoutCode): one network hiccup must not fail a build
         skipDefaultCheckout()
+    }
+
+    // safe-zone continuous monitoring (R-SQ-06): a nightly build of main, so a new SonarQube rule or gate condition
+    // shows up even on days without a push. Other branches get no timer (empty spec). The controller runs in UTC,
+    // so the time zone is given. Takes effect after main has run this file once.
+    triggers {
+        cron(env.BRANCH_NAME == 'main' ? 'TZ=Europe/Athens\n0 2 * * *' : '')
     }
 
     environment {
@@ -145,7 +154,7 @@ pipeline {
         // ---------------- main only: deliver ----------------
 
         stage('Docker images') {
-            when { beforeAgent true; branch 'main' }
+            when { beforeAgent true; branch 'main'; not { triggeredBy 'TimerTrigger' } }
             agent { label 'docker' }
             steps {
                 checkoutCode()
@@ -160,7 +169,7 @@ pipeline {
         }
 
         stage('Deploy') {
-            when { beforeAgent true; branch 'main' }
+            when { beforeAgent true; branch 'main'; not { triggeredBy 'TimerTrigger' } }
             agent { label 'deploy' }
             steps {
                 checkoutCode()
@@ -179,7 +188,7 @@ pipeline {
         }
 
         stage('Smoke test') {
-            when { beforeAgent true; branch 'main' }
+            when { beforeAgent true; branch 'main'; not { triggeredBy 'TimerTrigger' } }
             agent { label 'deploy' }
             steps {
                 // Needs the Postman collection from the repo
@@ -195,7 +204,7 @@ pipeline {
         }
 
         stage('Promote') {
-            when { beforeAgent true; branch 'main' }
+            when { beforeAgent true; branch 'main'; not { triggeredBy 'TimerTrigger' } }
             agent { label 'deploy' }
             steps {
                 promote()
@@ -427,20 +436,23 @@ def notifyDiscord() {
     def previous = currentBuild.previousBuild?.result
     def deployment = currentBuild.description ?: ''
     def rolledBack = deployment.contains('rolled back')
+    // Started by the nightly timer (triggers { cron }): analysis only, never deployed
+    def nightly = !currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').isEmpty()
+    def branchLabel = nightly ? "${env.BRANCH_NAME}, nightly" : env.BRANCH_NAME
 
     def title
     def colour = result
     if (result == 'SUCCESS') {
         def fixed = previous != null && previous != 'SUCCESS'
         def what = deployment.startsWith('deployed') ? 'deployed' : 'passed'
-        title = "\u2705 buy01 #${env.BUILD_NUMBER} (${env.BRANCH_NAME}) ${fixed ? what + ' \u2014 fixed' : what}"
+        title = "\u2705 buy01 #${env.BUILD_NUMBER} (${branchLabel}) ${fixed ? what + ' \u2014 fixed' : what}"
     } else if (result == 'ABORTED') {
-        title = "\u23F9 buy01 #${env.BUILD_NUMBER} (${env.BRANCH_NAME}) aborted"
+        title = "\u23F9 buy01 #${env.BUILD_NUMBER} (${branchLabel}) aborted"
     } else if (rolledBack) {
         title = "\u26A0\uFE0F buy01 #${env.BUILD_NUMBER} (${env.BRANCH_NAME}) deploy failed \u2014 rolled back"
         colour = 'UNSTABLE'
     } else {
-        title = "\u274C buy01 #${env.BUILD_NUMBER} (${env.BRANCH_NAME}) failed in ${env.FAILED_STAGE ?: 'an unknown stage'}"
+        title = "\u274C buy01 #${env.BUILD_NUMBER} (${branchLabel}) failed in ${env.FAILED_STAGE ?: 'an unknown stage'}"
     }
 
     def deployLine
@@ -448,6 +460,8 @@ def notifyDiscord() {
         deployLine = deployment
     } else if (env.BRANCH_NAME != 'main') {
         deployLine = 'not deployed (only main is deployed)'
+    } else if (nightly) {
+        deployLine = 'not deployed (nightly analysis: the running app is unchanged)'
     } else {
         deployLine = 'not deployed (the pipeline stopped before the deploy)'
     }

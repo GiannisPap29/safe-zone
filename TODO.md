@@ -431,7 +431,9 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - [x] Check on a test branch: `sonar-gate-check` #2 — planted sort bug (S2871) → Frontend analysis red, nothing after
       it ran, Discord ❌ (2026-12-03; #1 invalid: machine asleep, GitHub fetch failed)
 - [x] Delete the branch → `main` #16 deleted both `…-branch-sonar-gate-check` projects, then deployed (2026-12-09)
-- [ ] Nightly analysis of `main`
+- [x] Nightly analysis of `main` (2026-12-09): timer 02:00 Athens time, tests + analysis, no deploy; linter OK,
+      next run computed by Jenkins (SAFE-ZONE § 20)
+- [ ] Check the first nightly build after the merge (cause "Started by timer", deploy stages skipped)
 
 ### Phase 4 — GitHub (R-SQ-03) — Q5 option A: Actions triggers Jenkins
 - [x] Jenkins technical account `github-actions` (Read + Build) in `casc.yaml`; password via `jenkins/setup.sh` (2026-12-09)
@@ -460,4 +462,11 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - [ ] SonarQube for IDE in connected mode; `.vscode/extensions.json` recommendation
 
 ### Phase 8 — Audit
-- [ ] README: safe-zone set-up from a fresh clone; AUDIT-ANSWERS S1 … S13 + demo script; dry run
+- [x] `stack.sh` at the repo root (2026-12-09): `setup` / `start` / `stop` / `status` of SonarQube → Jenkins → runner →
+      app, each in its own Compose project; tested here: `setup` twice (no changes), `stop` + `start` (53 s, app
+      healthy ~60 s later), a simulated fresh clone (stops once and lists the 4 admin names to set)
+- [x] README: "Set up everything from a fresh clone" with `stack.sh` (replaces the mr-jenk set-up steps); banner,
+      tech stack and layout updated
+- [x] AUDIT-ANSWERS S1 … S13 + demo script (2026-12-09): answers with evidence, comprehension notes S6 – S8, a
+      20-minute demo (planted `sort()` bug → gate red → PR blocked → fix + test → approval)
+- [ ] Dry run from a real fresh clone (new volumes) with the README steps

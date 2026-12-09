@@ -228,6 +228,7 @@ Checklist: [TODO.md § 9](../TODO.md).
 - 🟡 Phase 3 (2026-12-02): gate `safe-zone` (default); *Code analysis* stage (backend ∥ frontend) with
   `sonar.qualitygate.wait`; per-branch projects by the technical user `jenkins-ci`, cleaned up by `main` builds;
   Jenkins plugin `sonar` 2.19.1, 3 token credentials, agents on the SonarQube network. A planted bug fails the gate.
+  Nightly analysis of `main` at 02:00 (2026-12-09, no deploy): first run after the merge.
 
 ### safe-zone — Status
 
@@ -240,6 +241,8 @@ Checklist: [TODO.md § 9](../TODO.md).
 | Review and approval process | 🟡 phase 5: `main` protected (2026-12-09), direct pushes refused; demo PR once `aandrik23` accepts the invitation |
 | Issues fixed and committed | ✅ phase 6: 0 issues in both projects (2026-12-02) |
 | Bonus: notifications, IDE | ❌ phase 7, needs Q7 |
+| One entry point, set-up from a fresh clone | 🟡 phase 8: `stack.sh` + README section (2026-12-09); dry run from a real fresh clone left |
+| Audit answers and demo script | ✅ phase 8: [AUDIT-ANSWERS → safe-zone](AUDIT-ANSWERS.md#safe-zone--sonarqube-audit) (2026-12-09) |
 
 ### safe-zone — Known issues found in the analysis
 

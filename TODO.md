@@ -393,7 +393,7 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - [x] Q1 source host: GitHub main, zone01 for submission (ADR-019 Accepted, 2026-12-02)
 - [x] Q2 visibility: public (2026-12-02)
 - [x] Point the Jenkins job (`casc.yaml`) and the README clone step at GitHub (2026-12-02)
-- [ ] Team: first push of `main` to GitHub; add `aandriko` as a collaborator
+- [x] Team: first push of `main` to GitHub; add `aandriko` as a collaborator
 - [ ] Restart Jenkins and check that the scan finds `main` on GitHub and builds it
 - [x] Removed the `gitea-login` credential: `casc.yaml`, compose secret + env, `setup.sh`, `.env.example`, both READMEs (2026-12-02)
 - [ ] Answer Q3 … Q8 ([docs/SAFE-ZONE.md § 13](docs/SAFE-ZONE.md)); ADR-018, ADR-020 … ADR-022 Accepted
@@ -418,9 +418,10 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - [x] Plugin `sonar:2.19.1`, installation `sonarqube` + 3 token credentials in `casc.yaml`; agents on `safe-zone-sonarqube`
 - [x] Stage *Code analysis* (backend ∥ frontend) with `sonar.qualitygate.wait`, before *Docker images*; per-branch
       projects + clean-up on `main`; linted; each piece checked by hand (SAFE-ZONE § 17)
-- [ ] Team: commit + push to GitHub; first `main` build with *Code analysis* green, then deployed
-- [ ] Check on a test branch: deliberate issue → *Code analysis* red, nothing deployed, Discord ❌; delete the branch →
-      the next `main` build removes its SonarQube projects
+- [x] Team: commit + push to GitHub; `main` #15 SUCCESS: both analyses, gate PASSED, deployed; tokens masked (2026-12-03)
+- [x] Check on a test branch: `sonar-gate-check` #2 — planted sort bug (S2871) → Frontend analysis red, nothing after
+      it ran, Discord ❌ (2026-12-03; #1 invalid: machine asleep, GitHub fetch failed)
+- [ ] Delete the branch → the next `main` build removes its two SonarQube projects
 - [ ] Nightly analysis of `main`
 
 ### Phase 4 — GitHub (R-SQ-03)

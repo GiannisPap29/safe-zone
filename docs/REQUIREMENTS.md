@@ -233,8 +233,8 @@ ADR-018 … ADR-022. Status legend as above. Nothing is built yet.
 | R-SQ-01 | SonarQube runs locally in Docker (official image) | ✅ Community Build 26.11 + PostgreSQL 18.7 in `sonarqube/` (2026-12-02) |
 | R-SQ-02 | SonarQube web interface accessible and configured for the project's codebase (backend + frontend) | ✅ http://localhost:9000; `safe-zone-backend` (Maven scanner, JaCoCo) and `safe-zone-frontend` (CLI scanner, Vitest lcov) analysed (2026-12-02) |
 | R-SQ-03 | SonarQube integrated with the **GitHub** repository; analysis triggered on **every push** (webhooks or GitHub Actions) | ❌ depends on Q1 (source host, ADR-019) |
-| R-SQ-04 | Code analysis automated in the CI/CD pipeline | 🟡 *Code analysis* stage in the `Jenkinsfile` (backend ∥ frontend, every branch), linted and checked piece by piece; first real run after the push |
-| R-SQ-05 | The pipeline **fails** when SonarQube detects code quality or security issues (quality gate) | 🟡 gate `safe-zone` + `sonar.qualitygate.wait`: a planted bug failed the scanner (exit 3); Jenkins failure check after the push |
+| R-SQ-04 | Code analysis automated in the CI/CD pipeline | ✅ *Code analysis* stage (backend ∥ frontend, every branch): `main` #15 analysed both projects, gate passed, then deployed (2026-12-03) |
+| R-SQ-05 | The pipeline **fails** when SonarQube detects code quality or security issues (quality gate) | ✅ branch `sonar-gate-check` #2 (2026-12-03): planted bug → Frontend analysis FAILED on the gate, nothing after it ran |
 | R-SQ-06 | SonarQube runs regularly (continuous monitoring) | ❌ |
 | R-SQ-07 | Code review and approval process: changes reviewed and approved by a team member before merge | ❌ |
 | R-SQ-08 | SonarQube permissions and access controls prevent unauthorized access to analysis results | ✅ sign-in required, private projects, read-only viewer, project-scoped tokens; checked with curl (SAFE-ZONE § 14) |
@@ -249,8 +249,8 @@ ADR-018 … ADR-022. Status legend as above. Nothing is built yet.
 |---|---|---|---|
 | S1 | Is the SonarQube web interface accessible and configured for the project's codebase? | R-SQ-01, R-SQ-02 | ✅ both projects analysed |
 | S2 | Is SonarQube integrated with GitHub, and does it trigger analysis on every push? | R-SQ-03 | ❌ |
-| S3 | Is SonarQube configured correctly with Docker, and does it analyse code during the CI/CD pipeline? | R-SQ-01, R-SQ-04 | ❌ |
-| S4 | Does the CI/CD pipeline analyse code correctly and fail on quality or security issues? | R-SQ-04, R-SQ-05 | ❌ |
+| S3 | Is SonarQube configured correctly with Docker, and does it analyse code during the CI/CD pipeline? | R-SQ-01, R-SQ-04 | ✅ `main` #15 |
+| S4 | Does the CI/CD pipeline analyse code correctly and fail on quality or security issues? | R-SQ-04, R-SQ-05 | ✅ `sonar-gate-check` #2 |
 | S5 | Is there a code review and approval process? | R-SQ-07 | ❌ |
 | S6 | *Comprehension:* can the student explain the steps to set up SonarQube? | R-SQ-01, R-SQ-02 | ❌ |
 | S7 | *Comprehension:* can the student describe the integration with CI/CD and GitHub? | R-SQ-03, R-SQ-04 | ❌ |

@@ -417,6 +417,39 @@ join the external network `safe-zone-sonarqube` → **start SonarQube before Jen
 | `ng test --coverage` with the JUnit reporters | both `lcov.info` and `junit.xml` (59 tests) written |
 | Jenkins linter | "Jenkinsfile successfully validated." |
 
-**Still to check (needs the push):** a real `main` build with both analysis stages green and the deploy after them;
+**Still to check:** ~~a real `main` build with both analysis stages green and the deploy after them~~ (done, `main` #15 below);
 the failure check on a test branch (a deliberate issue → *Code analysis* red, nothing deployed, Discord ❌); the
 branch project removed by the next `main` build after the test branch is deleted.
+
+**First real run (2026-12-03): `main` #15 SUCCESS** in 8.8 min — commit `514db65` pushed to GitHub, picked up by the
+branch scan, all stages green, "deployed #15 (now :stable)":
+
+| Stage | Time | Result |
+|---|---|---|
+| Backend ∥ Frontend | 91 s ∥ 81 s | unit tests; frontend now with `--coverage` |
+| Integration tests | 132 s | |
+| Code analysis: Backend analysis ∥ Frontend analysis | 71 s ∥ 45 s | **QUALITY GATE STATUS: PASSED** for `safe-zone-backend` and `safe-zone-frontend` (project tokens) |
+| Docker images → Deploy → Smoke test → Promote | 78 s → 107 s → 37 s → 2 s | deployed, Newman green |
+
+SonarQube after #15: backend coverage 86.6 % (the same as the local unit + integration run, so the JaCoCo merge works
+in Jenkins), frontend 90.3 %, 0 reliability and 0 security issues, gate OK. The frontend scanner ran on the agent's
+Java 21.0.12 and imported `coverage/frontend/lcov.info`. The clean-up found no branch projects (none exist). None of the
+three SonarQube tokens appears in the console log (searched for their values; Jenkins masks them as `****`).
+Increase in build time: ~2 min (analysis stages), 5.5 → 8.8 min including the slower first-run downloads.
+
+**Failure check (2026-12-03): branch `sonar-gate-check`** (commit `00e1659`, never merged) adds
+`frontend/src/app/core/utils/price-sort.ts`: `[...prices].sort()` on numbers — a real bug (default sort compares
+strings: `[10, 9, 1]` → `[1, 10, 9]`) that compiles and breaks no test, so only SonarQube can catch it. (The first
+candidate, `value === NaN`, was dropped: TypeScript itself rejects it with TS2845, so the build would have failed at
+*Frontend* instead.)
+
+| Build | Result | What happened |
+|---|---|---|
+| — | not built | the branch was pushed and deleted within seconds, before the 2-minute branch scan (same lesson as MR-JENK § 16) |
+| #1 | FAILURE, 41.7 min — **not valid** | the machine slept ~11:57–12:31: a MongoDB test container "started in 34 min", then both analysis stages failed to fetch from GitHub ("Connection reset by peer", 3 attempts). No scanner ran |
+| **#2** (started by hand) | **FAILURE, 4.9 min** | Backend 90 s ∥ Frontend 72 s ✅, Integration tests 147 s ✅, **Frontend analysis ❌ `QUALITY GATE STATUS: FAILED`**, Backend analysis aborted (fail-fast), Docker images … Promote skipped, Discord message sent |
+
+SonarQube after #2: `safe-zone-frontend-branch-sonar-gate-check` — gate ERROR on reliability issues = 1, issue
+`typescript:S2871` at `price-sort.ts:5` ("Provide a compare function…"); `safe-zone-backend-branch-sonar-gate-check`
+also exists (its analysis started before fail-fast). Both private, administered only by `jenkins-ci`. `main`'s projects
+are untouched.

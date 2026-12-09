@@ -242,6 +242,20 @@ To run everything in Docker but still reach the gateway on 8080 and Eureka on 87
 
 ---
 
+## How changes reach `main` (review process)
+
+`main` is protected ([ADR-021](docs/DECISIONS.md#adr-021--safe-zone-code-review-and-approval),
+[`.github/branch-protection.json`](.github/branch-protection.json)); the rules apply to admins too.
+
+1. Work on a branch and push it: `git switch -c my-change` … `git push github my-change`.
+2. Every push runs the check **`jenkins`** (GitHub Actions on our runner → Jenkins: tests and the SonarQube quality
+   gate `safe-zone`, on a SonarQube project of its own for the branch).
+3. Open a pull request on GitHub; the template asks what changed, how it was tested and the checklist.
+4. The **other** team member reviews (code + SonarQube results) and approves — a code owner
+   ([`.github/CODEOWNERS`](.github/CODEOWNERS)) who didn't push the last commit. New commits dismiss the approval.
+5. Merge only when `jenkins` is green, the branch is up to date with `main` and the review conversations are resolved.
+   The branch is deleted; the push to `main` builds and **deploys** (and removes the branch's SonarQube projects).
+
 ## Tests
 
 | What | Command | Needs |

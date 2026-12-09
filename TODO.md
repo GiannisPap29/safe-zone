@@ -439,12 +439,15 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
       policy), runner `safe-zone-local` online; registration survives `down` + `up`
 - [x] `.github/workflows/jenkins.yml`: on push → Jenkins scan → wait for the build of that commit → check `jenkins`;
       script tested in the runner container (main #16 → exit 0, sonar-gate-check #2 → exit 1)
-- [ ] Team: commit + push; the workflow runs on GitHub and shows the green check `jenkins` on the commit
+- [x] Team: commit + push `c10e6b9`; workflow CI on `safe-zone-local` → Jenkins `main` #17 (15 s after the push) → check `jenkins: success` (2026-12-09)
 
-### Phase 5 — Review and approval (R-SQ-07)
-- [ ] Branch protection on `main`: PR required, 1 approval, stale approvals dismissed, required checks, no force push
-- [ ] `CODEOWNERS`, PR template
-- [ ] Check: PR with an issue blocked; fixed + approved → merged → deployed by Jenkins
+### Phase 5 — Review and approval (R-SQ-07) — rules also for admins
+- [x] `.github/CODEOWNERS`, `.github/pull_request_template.md`, `.github/branch-protection.json` (2026-12-09)
+- [ ] Team: push them to `main` (the last direct push)
+- [ ] Andreas: accept the collaborator invitation (GitHub `aandrik23`, pending since 2026-12-03)
+- [ ] Apply the protection + `delete_branch_on_merge` (SAFE-ZONE § 19)
+- [ ] Check: direct push to `main` refused; PR blocked until `jenkins` is green and the other member approves;
+      a new commit dismisses the approval; merge → Jenkins deploys `main`
 
 ### Phase 6 — Fix the findings (R-SQ-10) — done before phase 3 (team decision)
 - [x] 14 findings fixed or reviewed; reviewed CSRF exception in the root pom (SAFE-ZONE § 16, 2026-12-02)

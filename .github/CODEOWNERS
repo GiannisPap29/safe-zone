@@ -1,0 +1,4 @@
+# safe-zone — code owners (ADR-021). Every pull request to main needs an approval from a code owner other than its
+# author (branch protection: "Require review from Code Owners", rules also for admins; .github/branch-protection.json).
+# With two owners, each change is reviewed by the other team member.
+*   @GiannisPap29 @aandrik23

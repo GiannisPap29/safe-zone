@@ -199,8 +199,8 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 | 1 | ✅ `sonarqube/`: SonarQube + PostgreSQL in Docker, `setup.sh` (admin password, auth, users, permissions, projects, tokens); security checks (§ 14, 2026-12-02). Quality gate → phase 2/3 (ADR-020), webhook → phase 3 | ADR-018 ✅ |
 | 2 | ✅ Coverage: JaCoCo (backend), Vitest `lcov` (frontend); first manual analysis of both projects (§ 15, 2026-12-02) | phase 1 ✅ |
 | 3 | ✅ Jenkins: SonarQube plugin + `casc.yaml`, *Code analysis* stage with the gate (§ 17); `main` #15 green, `sonar-gate-check` #2 red on the gate, `main` #16 cleaned up (2026-12-09). Left: nightly analysis | phase 2 ✅ |
-| 4 | 🟡 GitHub: self-hosted runner + workflow `jenkins` that triggers Jenkins and reports its result (§ 18, built 2026-12-09); first run on GitHub after the push | Q1 ✅, Q5 ✅ |
-| 5 | Review process: branch protection, `CODEOWNERS`, PR template; demo PR blocked → approved | phase 4 |
+| 4 | ✅ GitHub: self-hosted runner + workflow `jenkins` that triggers Jenkins and reports its result (§ 18); first push: check `jenkins` success, Jenkins `main` #17 started 15 s after the push (2026-12-09) | Q1 ✅, Q5 ✅ |
+| 5 | 🟡 Review process: `CODEOWNERS`, PR template, protection JSON written (§ 19, 2026-12-09); applied after `aandrik23` accepts the invitation; demo PR | phase 4 ✅ |
 | 6 | ✅ Fix the issues found, document the reviewed exceptions (§ 16, 2026-12-02 — done before phase 3, team decision) | phase 2 ✅ |
 | 7 | Bonus (if Q7 = yes): email notifications, SonarQube for IDE | phase 1 |
 | 8 | Audit: README set-up from a fresh clone, AUDIT-ANSWERS (S1 … S13), dry run | all |
@@ -498,5 +498,57 @@ e.g. on a red SonarQube quality gate. The check is what branch protection will r
 | Same for `sonar-gate-check` @ `00e1659` | found build #2, "finished FAILURE: the check fails", **exit 1** |
 | Workflow file | valid YAML, the only trigger is `push`, the embedded Python compiles |
 
-**Still to check (needs the push of `.github/workflows/jenkins.yml`):** the workflow runs on GitHub for a push, starts
-Jenkins at once and shows the green check `jenkins` on the commit.
+**Still to check:** ~~the workflow runs on GitHub for a push and shows the check `jenkins`~~ — done (below).
+
+**First run on GitHub (2026-12-09): push of `c10e6b9` to `main`.**
+
+| Time (local) | What |
+|---|---|
+| 05:52:55 | GitHub starts workflow **CI** (event `push`) |
+| 05:53:10 | Jenkins `main` #17 starts — cause "Branch indexing", i.e. the scan the workflow triggered (15 s after the push, instead of up to 2 min) |
+| 05:58:29 | #17 SUCCESS in 5.0 min (both analyses: gate passed; deployed #17, now `:stable`) → workflow **success** |
+
+The job `jenkins` ran on runner `safe-zone-local` (labels `self-hosted, safe-zone`), printed Jenkins' 11 stages and
+"Jenkins build #17: SUCCESS"; commit `c10e6b9` carries the check **`jenkins: success`**. Phase 4 is complete.
+
+## 19. safe-zone — Phase 5: code review and approval (2026-12-09)
+
+Decision (2026-12-09): the rules **also apply to admins** (no one can push to `main` around the review).
+
+**Files (in the repo, reviewed like code):**
+
+| File | What |
+|---|---|
+| [`.github/CODEOWNERS`](../.github/CODEOWNERS) | `* @GiannisPap29 @aandrik23`: every file has both team members as owners → each pull request needs the *other* member's approval |
+| [`.github/pull_request_template.md`](../.github/pull_request_template.md) | what / why, how it was tested, author checklist (check `jenkins` green, SonarQube issues fixed or explained, docs, no secrets, formatter), reviewer note |
+| [`.github/branch-protection.json`](../.github/branch-protection.json) | the protection of `main`, applied with `gh api` (command below) |
+
+**Protection of `main`:**
+
+| Rule | Setting |
+|---|---|
+| Changes only through pull requests | required |
+| Approvals | 1, from a **code owner**; approval by someone other than the last pusher (`require_last_push_approval`) |
+| New commits after an approval | dismiss it (`dismiss_stale_reviews`) |
+| Required check | **`jenkins`**, only from the GitHub Actions app (id 15368) — tests + SonarQube gate; the branch must be up to date with `main` (`strict`) |
+| Review conversations | must be resolved |
+| Force push / deleting `main` | not allowed |
+| Admins | the same rules (`enforce_admins`) |
+
+Apply / re-apply (needs admin rights; idempotent):
+
+```bash
+gh api -X PUT repos/GiannisPap29/safe-zone/branches/main/protection --input .github/branch-protection.json
+gh api -X PATCH repos/GiannisPap29/safe-zone -F delete_branch_on_merge=true
+```
+
+`delete_branch_on_merge`: a merged branch is deleted on GitHub, so the next `main` build removes its SonarQube branch
+projects (§ 17).
+
+**Order (found while preparing):** `aandrik23` hasn't accepted the collaborator invitation yet (sent 2026-12-03). With
+the rules also on admins, protecting `main` before that would leave nobody able to approve a merge. So: (1) push these
+files directly — the last direct push to `main`; (2) `aandrik23` accepts; (3) apply the protection; (4) the first pull
+request is the demo (blocked until `jenkins` is green and the other member approves).
+
+**Checked:** the required check's source — `jenkins` on `c10e6b9` comes from app `github-actions`, id 15368; the
+protection JSON is valid; `aandrik23` is a GitHub user account. Applying and the demo pull request: after step 2.

@@ -27,7 +27,7 @@ Decisions are made one at a time and recorded here.
 | [018](#adr-018--safe-zone-sonarqube-hosting-and-security) | safe-zone: SonarQube hosting and security | Accepted |
 | [019](#adr-019--safe-zone-source-host-and-github-integration) | safe-zone: source host and GitHub integration | Accepted |
 | [020](#adr-020--safe-zone-analysis-in-the-pipeline-and-quality-gate) | safe-zone: analysis in the pipeline and quality gate | Accepted |
-| [021](#adr-021--safe-zone-code-review-and-approval) | safe-zone: code review and approval | Proposed |
+| [021](#adr-021--safe-zone-code-review-and-approval) | safe-zone: code review and approval | Accepted |
 | [022](#adr-022--safe-zone-notifications-and-ide-bonus) | safe-zone: notifications and IDE (bonus) | Proposed |
 
 ---
@@ -634,12 +634,17 @@ coverage reports yet. The pipeline must fail when SonarQube finds issues.
 
 ## ADR-021 — safe-zone: code review and approval
 
-**Status: Proposed (2026-11-23).** Depends on ADR-019. Details: [SAFE-ZONE.md § 6](SAFE-ZONE.md).
+**Status: Accepted (2026-12-09).** Depends on ADR-019. Details: [SAFE-ZONE.md § 6, § 19](SAFE-ZONE.md).
 
 **Proposal.** `main` protected: changes only through pull requests, at least **1 approval** from the other team
 member, stale approvals dismissed on new commits, required status checks (SonarQube quality gate + Jenkins build),
 no force pushes, rules apply to admins. `CODEOWNERS` and a PR template with a checklist. False positives are marked
 in SonarQube with a reason and reviewed in the PR.
+
+**Outcome (2026-12-09).** As proposed, rules also for admins (team decision). The required status check is the GitHub
+Actions check `jenkins` (ADR-019 addendum), which carries Jenkins' tests and SonarQube gate; the branch must be up to
+date before merging; the approval must come from a code owner who didn't push last; conversations must be resolved.
+The protection is versioned in `.github/branch-protection.json`; merged branches are deleted automatically.
 
 ---
 

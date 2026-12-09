@@ -236,8 +236,8 @@ Checklist: [TODO.md § 9](../TODO.md).
 | SonarQube in Docker, configured, secured | ✅ phase 1 (2026-12-02) |
 | Coverage reports (JaCoCo, Vitest lcov) | ✅ phase 2: backend 86 %, frontend 90 % (2026-12-02) |
 | Analysis + quality gate in Jenkins (fails the build) | ✅ `main` #15 green + deployed; `sonar-gate-check` #2 red at Frontend analysis (planted bug), nothing deployed (2026-12-03); `main` #16 deleted the branch's projects (2026-12-09) |
-| GitHub integration (analysis on every push) | 🟡 phase 4 built (2026-12-09): runner online, workflow tested in the container; first run on GitHub after the push |
-| Review and approval process | ❌ phase 5 |
+| GitHub integration (analysis on every push) | ✅ phase 4 (2026-12-09): every push runs the check `jenkins` on GitHub (self-hosted runner → Jenkins); first push green, Jenkins started 15 s after it |
+| Review and approval process | 🟡 phase 5 files written (2026-12-09); protection applied once `aandrik23` accepts the invitation |
 | Issues fixed and committed | ✅ phase 6: 0 issues in both projects (2026-12-02) |
 | Bonus: notifications, IDE | ❌ phase 7, needs Q7 |
 

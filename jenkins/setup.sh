@@ -3,7 +3,8 @@
 #
 # Creates, only when they don't exist yet (never overwrites, never prints a secret):
 #   jenkins/.env                      from .env.example, with DOCKER_GID and JENKINS_AGENT_SSH_PUBKEY filled in
-#   jenkins/secrets/*_password        random passwords for the 2 admins and the developer / viewer demo accounts
+#   jenkins/secrets/*_password        random passwords for the 2 admins, the developer / viewer demo accounts and
+#                                     the github-actions technical account (safe-zone)
 #   jenkins/secrets/agent_ssh_key     SSH key pair: controller -> agents
 #   jenkins/secrets/discord_webhook   placeholder: replace with the Discord #buy01-ci webhook URL
 #
@@ -15,7 +16,7 @@ umask 077
 mkdir -p secrets
 
 # --- random passwords ---------------------------------------------------------
-for name in admin1_password admin2_password developer_password viewer_password; do
+for name in admin1_password admin2_password developer_password viewer_password github_actions_password; do
   if [ ! -s "secrets/$name" ]; then
     openssl rand -base64 24 | tr -d '\n' > "secrets/$name"
     echo "created secrets/$name"

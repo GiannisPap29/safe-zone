@@ -235,8 +235,8 @@ Checklist: [TODO.md § 9](../TODO.md).
 |---|---|
 | SonarQube in Docker, configured, secured | ✅ phase 1 (2026-12-02) |
 | Coverage reports (JaCoCo, Vitest lcov) | ✅ phase 2: backend 86 %, frontend 90 % (2026-12-02) |
-| Analysis + quality gate in Jenkins (fails the build) | ✅ `main` #15 green + deployed; `sonar-gate-check` #2 red at Frontend analysis (planted bug), nothing deployed (2026-12-03); branch clean-up still to see |
-| GitHub integration (analysis on every push) | ❌ phase 4, needs Q1 |
+| Analysis + quality gate in Jenkins (fails the build) | ✅ `main` #15 green + deployed; `sonar-gate-check` #2 red at Frontend analysis (planted bug), nothing deployed (2026-12-03); `main` #16 deleted the branch's projects (2026-12-09) |
+| GitHub integration (analysis on every push) | 🟡 phase 4 built (2026-12-09): runner online, workflow tested in the container; first run on GitHub after the push |
 | Review and approval process | ❌ phase 5 |
 | Issues fixed and committed | ✅ phase 6: 0 issues in both projects (2026-12-02) |
 | Bonus: notifications, IDE | ❌ phase 7, needs Q7 |
@@ -252,6 +252,9 @@ Checklist: [TODO.md § 9](../TODO.md).
 - gateway and discovery have no tests: their code counts as uncovered.
 - An empty `~/.docker/config.json` breaks Testcontainers locally (see DEVELOPMENT.md).
 - Jenkins needs SonarQube's Docker network: start SonarQube (`./sonarqube/setup.sh`) **before** Jenkins.
+- Start order: SonarQube → Jenkins → GitHub runner (each joins the previous one's Docker network).
+- `casc.yaml` is baked into the Jenkins image: after changing it, `docker compose -f jenkins/docker-compose.yml up -d --build`.
+- `jenkins/secrets/viewer_password` was empty and got a new random password on 2026-12-09 (read it from the file).
 - Keep a test branch on GitHub until Jenkins has built it (scan every 2 minutes), and keep the machine awake during a
   build: a sleep stalled `sonar-gate-check` #1 for 34 minutes and broke its GitHub fetch.
 - `java` is not on `agent-frontend`'s PATH (only `JAVA_HOME`); the frontend analysis adds it.

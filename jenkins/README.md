@@ -84,6 +84,7 @@ Jenkins' own user database; **sign-up is off** and **anonymous users get nothing
 | `JENKINS_ADMIN1_ID`, `JENKINS_ADMIN2_ID` (one per team member) | `secrets/admin1_password`, `secrets/admin2_password` | Overall/Administer |
 | `developer` (demo) | `secrets/developer_password` | read, build, cancel |
 | `viewer` (demo) | `secrets/viewer_password` | read only |
+| `github-actions` (technical, safe-zone) | `secrets/github_actions_password` (used once to create the runner's API token) | read + start builds (the GitHub Actions runner, [github-runner/](../github-runner/README.md)) |
 
 `setup.sh` generates random passwords. To change one, write the new password into its file and restart the
 controller.

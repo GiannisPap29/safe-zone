@@ -27,6 +27,7 @@ services:
       - admin2_password
       - developer_password
       - viewer_password
+      - github_actions_password
       - agent_ssh_key
       - discord_webhook
       - buy01_env
@@ -96,6 +97,9 @@ secrets:
     file: ./secrets/developer_password
   viewer_password:
     file: ./secrets/viewer_password
+  # Technical account of the GitHub Actions runner (safe-zone)
+  github_actions_password:
+    file: ./secrets/github_actions_password
   agent_ssh_key:
     file: ./secrets/agent_ssh_key
   discord_webhook:

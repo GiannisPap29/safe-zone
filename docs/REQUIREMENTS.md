@@ -232,7 +232,7 @@ ADR-018 … ADR-022. Status legend as above. Nothing is built yet.
 |---|---|---|
 | R-SQ-01 | SonarQube runs locally in Docker (official image) | ✅ Community Build 26.11 + PostgreSQL 18.7 in `sonarqube/` (2026-12-02) |
 | R-SQ-02 | SonarQube web interface accessible and configured for the project's codebase (backend + frontend) | ✅ http://localhost:9000; `safe-zone-backend` (Maven scanner, JaCoCo) and `safe-zone-frontend` (CLI scanner, Vitest lcov) analysed (2026-12-02) |
-| R-SQ-03 | SonarQube integrated with the **GitHub** repository; analysis triggered on **every push** (webhooks or GitHub Actions) | ❌ depends on Q1 (source host, ADR-019) |
+| R-SQ-03 | SonarQube integrated with the **GitHub** repository; analysis triggered on **every push** (webhooks or GitHub Actions) | 🟡 GitHub Actions workflow `jenkins` on a self-hosted runner triggers Jenkins (tests + SonarQube gate) on every push; runner online, script tested; first run on GitHub after the push (SAFE-ZONE § 18) |
 | R-SQ-04 | Code analysis automated in the CI/CD pipeline | ✅ *Code analysis* stage (backend ∥ frontend, every branch): `main` #15 analysed both projects, gate passed, then deployed (2026-12-03) |
 | R-SQ-05 | The pipeline **fails** when SonarQube detects code quality or security issues (quality gate) | ✅ branch `sonar-gate-check` #2 (2026-12-03): planted bug → Frontend analysis FAILED on the gate, nothing after it ran |
 | R-SQ-06 | SonarQube runs regularly (continuous monitoring) | ❌ |

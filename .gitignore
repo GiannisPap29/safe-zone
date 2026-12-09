@@ -81,3 +81,6 @@ sonarqube/secrets/
 # safe-zone: SonarQube scanner work files (CLI work folder, Maven scanner's Spring model cache)
 .scannerwork/
 .sonar/
+
+# safe-zone: GitHub Actions runner secrets (github-runner/setup.sh)
+github-runner/secrets/

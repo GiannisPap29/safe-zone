@@ -361,7 +361,11 @@ Docker network and Jenkins reads the SonarQube tokens, so SonarQube comes first
 ```bash
 ./sonarqube/setup.sh          # first run creates sonarqube/.env: set the two admin names, then run it again
 docker compose -f jenkins/docker-compose.yml up -d --build --wait
+./github-runner/setup.sh      # GitHub Actions runner: needs `gh auth login` with admin rights on the repository
 ```
+
+The runner ([github-runner/README.md](github-runner/README.md)) makes every push run the GitHub check `jenkins`: it
+starts Jenkins at once and reports Jenkins' result (tests, SonarQube quality gate, deploy) on GitHub.
 
 **7. Use it.** Open <http://localhost:8090> and sign in with an admin user name and its password from
 `jenkins/secrets/admin1_password` (or `admin2_password`). There is no setup wizard and no sign-up page. Job `buy01`

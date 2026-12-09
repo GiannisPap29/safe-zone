@@ -1,0 +1,102 @@
+# safe-zone — GitHub integration (ADR-019, Q5 option A).
+#
+# On every push, the self-hosted runner on our machine (github-runner/) asks Jenkins to scan the repository, waits for
+# Jenkins' build of exactly this commit — tests, SonarQube analysis with the quality gate "safe-zone", and on main the
+# deployment — and passes or fails with it. The result is the check "jenkins" on the commit and on its pull request;
+# branch protection requires it before a merge.
+#
+# Security (a self-hosted runner on a public repository):
+#   - runs only on push (strangers can't push here; forks never trigger it) — never on pull_request
+#   - checks out nothing and runs no code from the repository: it only calls Jenkins' API
+#   - the job's GitHub token can only read; the Jenkins token (Read + Build) stays on our machine
+#     (copied by github-runner/entrypoint.sh to /home/runner/.jenkins_api_token, mode 600), not in GitHub
+name: CI
+
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+# One run per branch at a time, like Jenkins (disableConcurrentBuilds)
+concurrency:
+  group: jenkins-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  jenkins:
+    name: jenkins
+    runs-on: [self-hosted, safe-zone]
+    timeout-minutes: 60
+    steps:
+      - name: Jenkins build of this commit (tests, SonarQube quality gate, deploy on main)
+        shell: python3 -u {0}
+        env:
+          # Passed as data, never pasted into the script (no injection through a branch name)
+          BRANCH: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          import base64, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+
+          jenkins = os.environ["JENKINS_URL"]
+          branch, commit = os.environ["BRANCH"], os.environ["COMMIT"]
+          with open("/home/runner/.jenkins_api_token") as f:
+              auth = "Basic " + base64.b64encode(f.read().strip().encode()).decode()
+
+          def call(path, method="GET"):
+              request = urllib.request.Request(jenkins + path, method=method, headers={"Authorization": auth})
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  body = response.read()
+                  return json.loads(body) if body.startswith(b"{") else None
+
+          # Jenkins names a branch job after the URL-encoded branch name ("a/b" -> "a%2Fb"); in a URL it is encoded twice
+          job = "/job/buy01/job/" + urllib.parse.quote(urllib.parse.quote(branch, safe=""), safe="")
+          local_url = "http://localhost:8090" + job  # for people on our machine; GitHub can't open it
+
+          # 1. Scan now instead of waiting up to 2 minutes: Jenkins starts a build for every new commit it finds
+          call("/job/buy01/build?delay=0", method="POST")
+          print(f"Jenkins: scan started for {branch} @ {commit[:7]}")
+
+          # 2. Find Jenkins' build of exactly this commit (queued builds appear once a branch's previous build is done)
+          tree = "builds[number,building,result,actions[lastBuiltRevision[SHA1]]]{0,15}"
+          build, deadline = None, time.time() + 20 * 60
+          while build is None:
+              if time.time() > deadline:
+                  sys.exit(f"Jenkins did not build {commit[:7]} within 20 minutes. Jenkins builds only a branch's "
+                           f"latest commit, so a newer push may have replaced it. See {local_url}")
+              try:
+                  for b in call(job + "/api/json?tree=" + tree)["builds"]:
+                      shas = [a["lastBuiltRevision"]["SHA1"] for a in b["actions"] if a and a.get("lastBuiltRevision")]
+                      if commit in shas:
+                          build = b
+                          break
+              except urllib.error.HTTPError as error:
+                  if error.code != 404:  # 404: the scan hasn't created the job of a new branch yet
+                      raise
+              if build is None:
+                  time.sleep(10)
+          number = build["number"]
+          print(f"Jenkins: build #{number} of {branch} ({local_url}/{number}/)")
+
+          # 3. Wait for the result
+          while build["building"]:
+              time.sleep(15)
+              build = call(f"{job}/{number}/api/json?tree=number,building,result")
+
+          # 4. Report: stages in the log and in the job summary on GitHub
+          stages = call(f"{job}/{number}/wfapi/describe")["stages"]
+          lines = [f"### Jenkins {branch} #{number}: {build['result']}", "",
+                   "| Stage | Result | Time |", "|---|---|---|"]
+          for s in stages:
+              if s["name"].startswith("Declarative:"):
+                  continue
+              lines.append(f"| {s['name']} | {s['status']} | {s['durationMillis'] // 1000} s |")
+              print(f"  {s['name']:<22} {s['status']:<12} {s['durationMillis'] // 1000:>4} s")
+          lines += ["", f"Jenkins (on our machine): {local_url}/{number}/ · SonarQube: http://localhost:9000"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\n".join(lines) + "\n")
+
+          if build["result"] != "SUCCESS":
+              sys.exit(f"Jenkins build #{number} finished {build['result']}: the check fails (no merge)")
+          print(f"Jenkins build #{number}: SUCCESS")

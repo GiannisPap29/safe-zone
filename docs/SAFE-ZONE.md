@@ -198,8 +198,8 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 | 0 | 🟡 Q1, Q2 answered; job + README point at GitHub (2026-12-02). Left: Q3 … Q8, first push to GitHub, `aandriko` as collaborator. `gitea-login` removed | – |
 | 1 | ✅ `sonarqube/`: SonarQube + PostgreSQL in Docker, `setup.sh` (admin password, auth, users, permissions, projects, tokens); security checks (§ 14, 2026-12-02). Quality gate → phase 2/3 (ADR-020), webhook → phase 3 | ADR-018 ✅ |
 | 2 | ✅ Coverage: JaCoCo (backend), Vitest `lcov` (frontend); first manual analysis of both projects (§ 15, 2026-12-02) | phase 1 ✅ |
-| 3 | 🟡 Jenkins: SonarQube plugin + `casc.yaml`, *Code analysis* stage with the gate (§ 17, built 2026-12-02); real run + failure check on a test branch after the push | phase 2 ✅ |
-| 4 | GitHub: repository / remotes per Q1, self-hosted runner, Actions workflow, PR analysis keys, nightly run | Q1, phase 2 |
+| 3 | ✅ Jenkins: SonarQube plugin + `casc.yaml`, *Code analysis* stage with the gate (§ 17); `main` #15 green, `sonar-gate-check` #2 red on the gate, `main` #16 cleaned up (2026-12-09). Left: nightly analysis | phase 2 ✅ |
+| 4 | 🟡 GitHub: self-hosted runner + workflow `jenkins` that triggers Jenkins and reports its result (§ 18, built 2026-12-09); first run on GitHub after the push | Q1 ✅, Q5 ✅ |
 | 5 | Review process: branch protection, `CODEOWNERS`, PR template; demo PR blocked → approved | phase 4 |
 | 6 | ✅ Fix the issues found, document the reviewed exceptions (§ 16, 2026-12-02 — done before phase 3, team decision) | phase 2 ✅ |
 | 7 | Bonus (if Q7 = yes): email notifications, SonarQube for IDE | phase 1 |
@@ -213,7 +213,7 @@ Each phase is discussed before it's built ([CLAUDE.md](../CLAUDE.md)). Checklist
 | Q2 | GitHub repository private (needs Pro via the Student Pack for branch protection, G7) or public? | ✅ **Public** (2026-12-02); history checked, no secret ever committed |
 | Q3 | How to gate PRs on Community Build (G2)? | ✅ (2026-12-02) one throw-away project per non-`main` branch (`…-branch-<name>`), deleted by `main` builds once the branch is gone; no third-party plugin (§ 17) |
 | Q4 | Quality gate thresholds — keep Sonar way's 80 % coverage on new code? | ✅ (2026-12-02) Custom gate `safe-zone`: **all code** — no bugs, no vulnerabilities, hotspots 100 % reviewed; **new code** — Sonar way (coverage ≥ 80 %, duplication ≤ 3 %, ratings A). Findings fixed first (phase 6), then the gate in Jenkins (phase 3) |
-| Q5 | Analysis in Jenkins, GitHub Actions or both? | **Both:** Actions on every push/PR (GitHub check, blocks merge); Jenkins on every build (blocks deploy) |
+| Q5 | Analysis in Jenkins, GitHub Actions or both? | ✅ (2026-12-09) **A:** GitHub Actions (self-hosted runner) triggers Jenkins on every push and reports its result as the check `jenkins`; the analysis runs only in Jenkins (§ 18) |
 | Q6 | SonarQube accounts? | ✅ One admin per team member + demo `viewer` (2026-12-02, phase 1) |
 | Q7 | Bonus in scope (notifications, IDE)? mr-jenk skipped its bonus | Yes for this one: both are small (Discord line + SonarQube for IDE); email optional |
 | Q8 | Keep SonarQube running all the time or start it only for builds/demo (RAM, G5)? | ✅ Always on (`restart: unless-stopped`, 2026-12-02); it uses ~2 GB |
@@ -453,3 +453,50 @@ SonarQube after #2: `safe-zone-frontend-branch-sonar-gate-check` — gate ERROR 
 `typescript:S2871` at `price-sort.ts:5` ("Provide a compare function…"); `safe-zone-backend-branch-sonar-gate-check`
 also exists (its analysis started before fail-fast). Both private, administered only by `jenkins-ci`. `main`'s projects
 are untouched.
+
+**Branch clean-up (2026-12-09): `main` #16 SUCCESS** in 5.4 min (commit `8c4a337`, after `sonar-gate-check` was deleted
+on GitHub): gate PASSED for both projects, then the clean-up logged `SonarQube: deleted
+safe-zone-backend-branch-sonar-gate-check (branch sonar-gate-check is gone)` and the same for the frontend project;
+deployed #16 (now :stable). SonarQube is back to the two `main` projects. **Phase 3 is complete** except the nightly
+analysis (§ 9).
+
+## 18. safe-zone — Phase 4: GitHub integration (2026-12-09)
+
+Decision **Q5 = option A** (2026-12-09): GitHub Actions triggers Jenkins; Jenkins stays the only place that builds,
+analyses and deploys (no second analysis in Actions, no third-party webhook relay).
+
+**How it works:** on every push, the workflow [`.github/workflows/jenkins.yml`](../.github/workflows/jenkins.yml)
+("CI", job/check **`jenkins`**) runs on a **self-hosted runner** on our machine ([`github-runner/`](../github-runner/README.md)).
+It starts Jenkins' branch scan (so the build starts at once instead of after up to 2 minutes), finds Jenkins' build of
+exactly the pushed commit, waits for it, prints its stages (log + job summary on GitHub) and fails when Jenkins fails —
+e.g. on a red SonarQube quality gate. The check is what branch protection will require (phase 5).
+
+| Piece | As built |
+|---|---|
+| Runner | `ghcr.io/actions/actions-runner:2.338.2` in Docker (Compose project `safe-zone-github-runner`), name `safe-zone-local`, labels `self-hosted, linux, x64, safe-zone`; outbound connection to GitHub only, no published port; registration kept in a volume |
+| Jenkins account | new technical user **`github-actions`** (`casc.yaml`): Overall/Read, Job/Read, Job/Build only; password in `jenkins/secrets/github_actions_password` (`jenkins/setup.sh`), used once by `github-runner/setup.sh` to create an **API token** |
+| Token | `github-runner/secrets/jenkins_api_token` (git-ignored) → `/home/runner/.jenkins_api_token` in the container (mode 600); never stored in GitHub |
+| Public-repo safety | `push` trigger only (no `pull_request`), no checkout, read-only `GITHUB_TOKEN`, fork workflows of **all** outside contributors need approval (`setup.sh`, was "first-time contributors"), no Docker socket |
+
+**Found while building:**
+- `casc.yaml` is copied into the controller image: a plain `up -d` reloaded the secrets but not the new user (401);
+  `up -d --build` is needed after a `casc.yaml` change (as `jenkins/README.md` says).
+- The secret files keep the host's owner (uid 1000, mode 600) inside the container, but the image's user `runner` is
+  uid 1001: the first registration got an empty token. `entrypoint.sh` now reads them with `sudo` (the official image
+  allows it) and fails if it can't.
+- **`jenkins/secrets/viewer_password` was empty** (0 bytes): `jenkins/setup.sh` (run for the new password) filled it with
+  a new random password; after the restart `viewer` signs in with it (200). The old viewer password no longer works.
+
+**Checked (2026-12-09):**
+
+| Check | Result |
+|---|---|
+| Jenkins after `--build` | `github-actions`: `/api/json` 200, job read 200; `/manage/`, credentials, job `config.xml` 403; `viewer` / `developer` 200; anonymous 403; agents online; no SEVERE in the log |
+| `github-runner/setup.sh` | token created, fork-approval policy set, runner **online** on GitHub (`safe-zone-local`, labels as above) |
+| `down` + `up` of the runner | "using the saved registration", online again (no new registration) |
+| Workflow script in the runner container, `main` @ `8c4a337` | scan started, found build #16, stages printed + job summary, **exit 0** |
+| Same for `sonar-gate-check` @ `00e1659` | found build #2, "finished FAILURE: the check fails", **exit 1** |
+| Workflow file | valid YAML, the only trigger is `push`, the embedded Python compiles |
+
+**Still to check (needs the push of `.github/workflows/jenkins.yml`):** the workflow runs on GitHub for a push, starts
+Jenkins at once and shows the green check `jenkins` on the commit.

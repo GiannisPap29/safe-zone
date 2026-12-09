@@ -27,6 +27,10 @@ jenkins:
         - id: "viewer"
           name: "Viewer (demo account)"
           password: "${trim:${readFile:/run/secrets/viewer_password}}"
+        # Technical account of the GitHub Actions runner (safe-zone, ADR-019): uses an API token, never signs in
+        - id: "github-actions"
+          name: "GitHub Actions (technical account)"
+          password: "${trim:${readFile:/run/secrets/github_actions_password}}"
 
   # --- What each user may do. Anonymous users are not listed, so they get nothing (only the login page) ---
   authorizationStrategy:
@@ -56,6 +60,13 @@ jenkins:
               - "Overall/Read"
               - "Job/Read"
               - "View/Read"
+        # github-actions: starts the branch scan (= builds) and reads results; can't cancel, configure or see credentials
+        - user:
+            name: "github-actions"
+            permissions:
+              - "Overall/Read"
+              - "Job/Read"
+              - "Job/Build"
 
   # Agent -> controller access control is always on in current Jenkins (no setting needed any more).
 

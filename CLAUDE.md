@@ -61,6 +61,9 @@ buy-01 is a school e-commerce project: Spring Boot microservices (`ecommerce-pla
   `sonarqube/secrets/` and `sonarqube/.env`; never print or commit them.
 - Start SonarQube before Jenkins: the Jenkins agents join SonarQube's Docker network, and Jenkins reads the SonarQube
   tokens from `sonarqube/secrets/`. Every branch build runs *Code analysis*; a red quality gate fails the build.
+- GitHub Actions: `.github/workflows/jenkins.yml` runs on the self-hosted runner in `github-runner/` (start it after
+  Jenkins) and only triggers Jenkins and reports its result (check `jenkins`). Keep it `push`-only with no checkout:
+  the repository is public. Runner secrets live in the git-ignored `github-runner/secrets/`.
 
 ## Local testing notes
 

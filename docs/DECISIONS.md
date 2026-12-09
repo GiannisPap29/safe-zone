@@ -595,6 +595,13 @@ and required reviews are free on public repos; the git history was checked: no s
 2 minutes over HTTPS **without a credential** (public repo; plain Git, so no GitHub API rate limit). The branch source
 id `buy01-zone01-gitea` is kept so the branch jobs keep their history.
 
+**Addendum (2026-12-09): GitHub Actions (Q5, option A).** A self-hosted runner on our machine (`github-runner/`) runs
+the workflow `.github/workflows/jenkins.yml` on every push: it starts Jenkins' branch scan, waits for Jenkins' build of
+that commit and passes or fails with it (check `jenkins`). Jenkins stays the only place that builds, analyses and
+deploys; the 2-minute scan stays as the fallback. Options B (a second analysis in Actions) and C (a webhook relay such
+as smee.io) were rejected. Public-repo safety: `push` trigger only, no checkout, read-only `GITHUB_TOKEN`, approval for
+all outside contributors' fork workflows, Jenkins account `github-actions` limited to Read + Build. Details: SAFE-ZONE § 18.
+
 ---
 
 ## ADR-020 — safe-zone: analysis in the pipeline and quality gate

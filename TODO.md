@@ -389,6 +389,15 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
   stale branch projects and keeps live ones; `jenkins-ci` can't delete `main`'s project; linter OK. Found: `java` not
   on `agent-frontend`'s PATH. Real pipeline run after the push. Details: SAFE-ZONE § 17.
 
+#### 2026-12-09 — safe-zone phases 3 (end) and 4
+
+- `sonar-gate-check` #2: planted sort bug → Frontend analysis failed on the gate, nothing deployed (#1 invalid: the
+  machine slept). `main` #16 deleted the branch's SonarQube projects. Phase 3 done (nightly run left).
+- Q5 agreed: option A. **Phase 4 built:** Jenkins account `github-actions`, `github-runner/` (runner online),
+  workflow `jenkins`; tested in the container for a green and a red build. Found: `casc.yaml` changes need
+  `--build`; runner uid 1001 can't read uid-1000 secret files (fixed with sudo); `viewer_password` was empty and was
+  regenerated. Details: SAFE-ZONE § 18.
+
 ### Phase 0 — Decisions and prerequisites
 - [x] Q1 source host: GitHub main, zone01 for submission (ADR-019 Accepted, 2026-12-02)
 - [x] Q2 visibility: public (2026-12-02)
@@ -421,13 +430,16 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 - [x] Team: commit + push to GitHub; `main` #15 SUCCESS: both analyses, gate PASSED, deployed; tokens masked (2026-12-03)
 - [x] Check on a test branch: `sonar-gate-check` #2 — planted sort bug (S2871) → Frontend analysis red, nothing after
       it ran, Discord ❌ (2026-12-03; #1 invalid: machine asleep, GitHub fetch failed)
-- [ ] Delete the branch → the next `main` build removes its two SonarQube projects
+- [x] Delete the branch → `main` #16 deleted both `…-branch-sonar-gate-check` projects, then deployed (2026-12-09)
 - [ ] Nightly analysis of `main`
 
-### Phase 4 — GitHub (R-SQ-03)
-- [ ] Repository / remotes per Q1; self-hosted Actions runner on this machine
-- [ ] Workflow: analysis on every push / PR, fails on a red gate; `SONAR_TOKEN` secret; PR project keys + clean-up
-- [ ] Check: a push starts the workflow and a new analysis appears in SonarQube
+### Phase 4 — GitHub (R-SQ-03) — Q5 option A: Actions triggers Jenkins
+- [x] Jenkins technical account `github-actions` (Read + Build) in `casc.yaml`; password via `jenkins/setup.sh` (2026-12-09)
+- [x] `github-runner/`: official runner image in Docker, `setup.sh` (Jenkins API token, registration, fork-approval
+      policy), runner `safe-zone-local` online; registration survives `down` + `up`
+- [x] `.github/workflows/jenkins.yml`: on push → Jenkins scan → wait for the build of that commit → check `jenkins`;
+      script tested in the runner container (main #16 → exit 0, sonar-gate-check #2 → exit 1)
+- [ ] Team: commit + push; the workflow runs on GitHub and shows the green check `jenkins` on the commit
 
 ### Phase 5 — Review and approval (R-SQ-07)
 - [ ] Branch protection on `main`: PR required, 1 approval, stale approvals dismissed, required checks, no force push

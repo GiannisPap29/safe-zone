@@ -443,9 +443,10 @@ Plan and reasoning: [docs/SAFE-ZONE.md](docs/SAFE-ZONE.md). Each item is discuss
 
 ### Phase 5 — Review and approval (R-SQ-07) — rules also for admins
 - [x] `.github/CODEOWNERS`, `.github/pull_request_template.md`, `.github/branch-protection.json` (2026-12-09)
-- [ ] Team: push them to `main` (the last direct push)
+- [x] Team: push them to `main` (the last direct push, `bd41e2d`, 2026-12-09)
 - [ ] Andreas: accept the collaborator invitation (GitHub `aandrik23`, pending since 2026-12-03)
-- [ ] Apply the protection + `delete_branch_on_merge` (SAFE-ZONE § 19)
+- [x] Apply the protection + `delete_branch_on_merge` (2026-12-09, before Andreas joined — team decision); read back
+      OK; an admin update of `main` through the API is refused (422 "Changes must be made through a pull request")
 - [ ] Check: direct push to `main` refused; PR blocked until `jenkins` is green and the other member approves;
       a new commit dismisses the approval; merge → Jenkins deploys `main`
 
